@@ -1806,7 +1806,8 @@ class FreeplayState extends MusicBeatSubState
       goBack();
     }
 
-    if (controls.ACCEPT_P && uiStateMachine.canInteract())
+    // SPACE is bound to ACCEPT globally, but in Freeplay it previews the song instead of confirming.
+    if (controls.ACCEPT_P && !FlxG.keys.justPressed.SPACE && uiStateMachine.canInteract())
     {
       currentCapsule.onConfirm();
     }

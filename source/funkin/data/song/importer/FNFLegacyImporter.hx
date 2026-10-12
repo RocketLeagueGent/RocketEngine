@@ -63,7 +63,7 @@ class FNFLegacyImporter
 
     songMetadata.timeChanges = rebuildTimeChanges(songData);
 
-    songMetadata.playData.characters = new SongCharacterData(songData.song?.player1 ?? 'bf', 'gf', songData.song?.player2 ?? 'dad');
+    songMetadata.playData.characters = new SongCharacterData(songData.song?.player1 ?? 'bf', songData.song?.gfVersion ?? 'gf', songData.song?.player2 ?? 'dad');
 
     return songMetadata;
   }
@@ -108,10 +108,28 @@ class FNFLegacyImporter
   /**
    * FNF Legacy doesn't have song events, but without them the song won't look right,
    * so we insert camera events when the character changes.
+   * Psych charts carry an `events` array at the song root: [[time, name, value1, value2], ...].
    */
   static function rebuildEventData(songData:FNFLegacyData):Array<SongEventData>
   {
     var result:Array<SongEventData> = [];
+
+    // Psych chart events take priority when present.
+    var songEvents:Null<Array<Dynamic>> = songData.song != null ? songData.song.events : null;
+    if (songEvents != null && songEvents.length > 0)
+    {
+      for (raw in songEvents)
+      {
+        var arr:Array<Dynamic> = cast raw;
+        if (arr == null || arr.length < 2) continue;
+        var time:Float = arr[0];
+        var name:String = Std.string(arr[1]);
+        var value1:String = arr.length > 2 && arr[2] != null ? Std.string(arr[2]) : '';
+        var value2:String = arr.length > 3 && arr[3] != null ? Std.string(arr[3]) : '';
+        result.push(new SongEventData(time, name, {value1: value1, value2: value2}));
+      }
+      return result;
+    }
 
     var noteSections = [];
     switch (songData.song.notes)

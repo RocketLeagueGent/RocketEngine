@@ -217,6 +217,7 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
   public function fetchEntryVersion(id:String):Null<thx.semver.Version>
   {
     var entryStr:String = loadEntryFile(id).contents;
+    if (entryStr == '') return null;
     var entryVersion:Null<thx.semver.Version> = VersionUtil.getVersionFromJSON(entryStr);
     return entryVersion;
   }
@@ -229,10 +230,17 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
   function loadEntryFile(id:String):JsonFile
   {
     var entryFilePath:String = Paths.json('${dataFilePath}/${id}');
-    var rawJson:String = openfl.Assets.getText(entryFilePath).trim();
+    if (!openfl.Assets.exists(entryFilePath, openfl.utils.AssetType.TEXT))
+    {
+      return {
+        fileName: entryFilePath,
+        contents: ''
+      };
+    }
+    var rawJson:Null<String> = openfl.Assets.getText(entryFilePath);
     return {
       fileName: entryFilePath,
-      contents: rawJson
+      contents: rawJson != null ? rawJson.trim() : ''
     };
   }
 

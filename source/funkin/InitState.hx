@@ -287,6 +287,11 @@ class InitState extends FlxState
     ModuleHandler.loadModuleCache();
     ModuleHandler.callOnCreate();
 
+    funkin.modding.psychlua.PsychLuaHandler.initialize();
+    #if cpp
+    ModuleHandler.registerExternalModule(new funkin.modding.psychlua.LuaEventBridge());
+    #end
+
     funkin.input.Cursor.hide();
 
     #if !html5
@@ -311,8 +316,9 @@ class InitState extends FlxState
   {
     #if !mobile
     // The framerate is always uncapped - restore the uncapped rate on focus gain.
-    FlxG.updateFramerate = 0;
-    FlxG.drawFramerate = 0;
+    // HTML5 cannot use 0 (lime maps it to a 1000ms frame period); see Preferences.UNCAPPED_FRAMERATE.
+    FlxG.updateFramerate = Preferences.UNCAPPED_FRAMERATE;
+    FlxG.drawFramerate = Preferences.UNCAPPED_FRAMERATE;
     #end
 
     #if FEATURE_LOST_FOCUS_VOLUME

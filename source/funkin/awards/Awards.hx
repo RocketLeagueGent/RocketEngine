@@ -81,7 +81,6 @@ class Awards
     createAward('hype', {name: "Hyperactive", description: "Finish a Song without going back to Idle."});
     createAward('two_keys', {name: "Just the Two of Us", description: "Finish a Song pressing only two keys."});
     createAward('toastie', {name: "Toaster Gamer", description: "Have you tried to run the game on a toaster?"});
-    createAward('debugger', {name: "Debugger", description: "Beat the \"Test\" Stage from the Chart Editor.", hidden: true});
     createAward('pessy_easter_egg', {name: "Engine Gal Pal", description: "Teehee, you found me~!", hidden: true});
 
     // Hydrate from save data.

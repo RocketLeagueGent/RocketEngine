@@ -43,6 +43,10 @@ class BitmapDataUtil
    */
   public static function drawCameraScreens(bitmap:BitmapData, cameras:Array<FlxCamera>):BitmapData
   {
+    // Console safe mode (canvas renderer) has no Context3D; nothing to grab.
+    // (Callers gate this path already — this is defense in depth.)
+    if (FlxG.stage.context3D == null) return bitmap;
+
     bitmap.__fillRect(bitmap.rect, 0, true);
 
     for (camera in cameras)
@@ -76,6 +80,10 @@ class BitmapDataUtil
    */
   public static function drawCameraScreen(bitmap:BitmapData, camera:FlxCamera, clearBitmap:Bool = true, drawFlashSprite:Bool = false):BitmapData
   {
+    // Console safe mode (canvas renderer) has no Context3D; nothing to grab.
+    // (Callers gate this path already — this is defense in depth.)
+    if (FlxG.stage.context3D == null) return bitmap;
+
     var matrix:FlxMatrix = new FlxMatrix();
     var pivotX:Float = FlxG.scaleMode.scale.x;
     var pivotY:Float = FlxG.scaleMode.scale.y;
@@ -121,6 +129,9 @@ class BitmapDataUtil
    */
   public static function applyFilter(bitmap:BitmapData, filter:BitmapFilter):BitmapData
   {
+    // Console safe mode (canvas renderer) has no Context3D: no GPU filters.
+    if (FlxG.stage.context3D == null) return bitmap;
+
     return FilterRenderer.applyFilter(null, bitmap, [filter]);
   }
 

@@ -1,6 +1,7 @@
 package funkin.modding;
 
 import polymod.fs.ZipFileSystem;
+import polymod.fs.PolymodFileSystem;
 import funkin.data.dialogue.ConversationRegistry;
 import funkin.data.dialogue.DialogueBoxRegistry;
 import funkin.data.dialogue.SpeakerRegistry;
@@ -80,14 +81,37 @@ class PolymodHandler
   public static var loadedModIds:Array<String> = [];
 
   // Use SysZipFileSystem on native and MemoryZipFilesystem on web.
-  static var modFileSystem:Null<ZipFileSystem> = null;
+  // May be a MultiRootZipFileSystem when both mod roots exist.
+  static var modFileSystem:Null<IFileSystem> = null;
+
+  /**
+   * All root folders that may contain mods.
+   * Includes the primary Polymod folder plus the `mods` folder next to the executable,
+   * so both V-Slice and Psych players' expected locations are scanned.
+   */
+  public static function getModRoots():Array<String>
+  {
+    var roots:Array<String> = [];
+    #if sys
+    if (FileUtil.directoryExists(MOD_FOLDER)) roots.push(MOD_FOLDER);
+    if (MOD_FOLDER != 'mods' && FileUtil.directoryExists('mods')) roots.push('mods');
+    if (roots.length == 0) roots.push(MOD_FOLDER);
+    #else
+    roots.push(MOD_FOLDER);
+    #end
+    return roots;
+  }
 
   /**
    * If the mods folder doesn't exist, create it.
+   * Also creates the secondary `mods` folder when the primary root is elsewhere.
    */
   public static function createModRoot():Void
   {
     FileUtil.createDirIfNotExists(MOD_FOLDER);
+    #if sys
+    if (MOD_FOLDER != 'mods') FileUtil.createDirIfNotExists('mods');
+    #end
   }
 
   /**
@@ -254,9 +278,16 @@ class PolymodHandler
     #end
   }
 
-  static function buildFileSystem():polymod.fs.ZipFileSystem
+  static function buildFileSystem():IFileSystem
   {
     polymod.Polymod.onError = PolymodErrorHandler.onPolymodError;
+    #if sys
+    var roots:Array<String> = getModRoots();
+    if (roots.length > 1)
+    {
+      return new MultiRootZipFileSystem(roots[0], roots.slice(1));
+    }
+    #end
     return new ZipFileSystem({
       modRoot: MOD_FOLDER,
       autoScan: true

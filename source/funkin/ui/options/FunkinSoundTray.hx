@@ -2,6 +2,7 @@ package funkin.ui.options;
 
 import flixel.system.ui.FlxSoundTray;
 import openfl.display.Bitmap;
+import funkin.save.Save;
 import funkin.util.MathUtil;
 
 /**
@@ -151,12 +152,14 @@ class FunkinSoundTray extends FlxSoundTray
   {
     // Actually save when the volume is changed / modified
     #if FLX_SAVE
-    // Save sound preferences
+    // Save sound preferences through the Save singleton so the write lands on
+    // Save.data (mirrored into FlxG.save.data on flush) instead of only on the
+    // FlxSave bag, which would be reverted by SaveSystem.syncActiveData.
     if (FlxG.save.isBound)
     {
-      FlxG.save.data.mute = FlxG.sound.muted;
-      FlxG.save.data.volume = FlxG.sound.volume;
-      FlxG.save.flush();
+      Save.instance.mute.value = FlxG.sound.muted;
+      Save.instance.volume.value = FlxG.sound.volume;
+      Save.instance.flush();
     }
     #end
   }

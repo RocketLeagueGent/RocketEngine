@@ -163,4 +163,14 @@ class ModuleHandler
   {
     callEvent(new ScriptEvent(CREATE, false));
   }
+
+  /**
+   * Register a module built at runtime (not by the scripted-class macro).
+   * Adds it to the cache and re-sorts priority order so it receives events immediately.
+   */
+  public static function registerExternalModule(module:Module):Void
+  {
+    addToModuleCache(module);
+    reorderModuleCache();
+  }
 }

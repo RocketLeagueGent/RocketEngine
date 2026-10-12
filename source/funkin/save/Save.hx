@@ -68,6 +68,9 @@ class Save implements ConsoleClass
     final loadedSave:Save = loadFromSlot(Constants.BASE_SAVE_SLOT);
     _instance ??= loadedSave;
 
+    // If a stale instance survived, re-attach the flush mirror to the winner.
+    if (_instance != null) Save.system.activeData = _instance.data;
+
     return loadedSave;
   }
 
@@ -84,6 +87,10 @@ class Save implements ConsoleClass
   {
     this.data = data ??= Save.getDefaultData();
     // Build macro will inject SaveProperty initialization here automatically
+
+    // Point the flush-time mirror at this instance's data (see SaveSystem.syncActiveData).
+    // Must not go through Save.instance here: the getter can trigger a reload mid-construction.
+    Save.system.activeData = this.data;
 
     // Make sure the version number is up to date before we flush.
     updateVersionToLatest();
@@ -109,6 +116,8 @@ class Save implements ConsoleClass
       favoriteSongs: [],
       leaderboardUsername: '',
       leaderboardUuid: null,
+      hasSeenFlashingLightsWarning: false,
+      hasPromptedLeaderboardUsername: false,
       awardsUnlocked: [],
       awardsProgress: [],
       options: {
@@ -264,6 +273,22 @@ class Save implements ConsoleClass
    */
   @:saveProperty(data.leaderboardUuid)
   public var leaderboardUuid:SaveProperty<Null<Int>>;
+
+  ///
+  /// ONBOARDING
+  ///
+  /**
+   * Whether the player has acknowledged the first-launch flashing-lights warning.
+   */
+  @:saveProperty(data.hasSeenFlashingLightsWarning, false)
+  public var hasSeenFlashingLightsWarning:SaveProperty<Bool>;
+
+  /**
+   * Debug builds only: whether we've already prompted for a leaderboard username once.
+   * Release builds always prompt while the username is empty (once per session).
+   */
+  @:saveProperty(data.hasPromptedLeaderboardUsername, false)
+  public var hasPromptedLeaderboardUsername:SaveProperty<Bool>;
 
   ///
   /// AWARDS
@@ -999,6 +1024,17 @@ typedef RawSaveData =
    * Null until the backend assigns one.
    */
   var leaderboardUuid:Null<Int>;
+
+  /**
+   * Whether the first-launch flashing-lights warning has been acknowledged.
+   */
+  var hasSeenFlashingLightsWarning:Bool;
+
+  /**
+   * Debug builds only: whether we've already auto-prompted for a leaderboard username.
+   * Release builds keep prompting while the username is empty (once per session).
+   */
+  var hasPromptedLeaderboardUsername:Bool;
 
   /**
    * The names of every award the user has unlocked.

@@ -50,6 +50,13 @@ class ChartEditorAudioHandler
    */
   public static function loadVocalsFromAsset(state:ChartEditorState, path:String, charId:String, instId:String = '', wipeFirst:Bool = false):Bool
   {
+    #if sys
+    if (!path.contains(':') && sys.FileSystem.exists(path))
+    {
+      return loadVocalsFromBytes(state, sys.io.File.getBytes(path), charId, instId, wipeFirst);
+    }
+    #end
+    if (!Assets.exists(path)) return false;
     var trackData:Null<Bytes> = Assets.getBytes(path);
     if (trackData != null)
     {
@@ -101,6 +108,13 @@ class ChartEditorAudioHandler
    */
   public static function loadInstFromAsset(state:ChartEditorState, path:String, instId:String = '', wipeFirst:Bool = false):Bool
   {
+    #if sys
+    if (!path.contains(':') && sys.FileSystem.exists(path))
+    {
+      return loadInstFromBytes(state, sys.io.File.getBytes(path), instId, wipeFirst);
+    }
+    #end
+    if (!Assets.exists(path)) return false;
     var trackData:Null<Bytes> = Assets.getBytes(path);
     if (trackData != null)
     {

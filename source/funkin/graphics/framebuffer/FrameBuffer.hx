@@ -40,8 +40,17 @@ class FrameBuffer
   public function create(width:Int, height:Int, bgColor:FlxColor):Void
   {
     dispose();
-    texture = Lib.current.stage.context3D.createTexture(width, height, BGRA, true);
-    bitmap = FixedBitmapData.fromTexture(texture);
+    if (Lib.current.stage.context3D != null)
+    {
+      texture = Lib.current.stage.context3D.createTexture(width, height, BGRA, true);
+      bitmap = FixedBitmapData.fromTexture(texture);
+    }
+    else
+    {
+      // Console safe mode (canvas renderer): CPU-side framebuffer instead of
+      // a hardware texture. `texture` stays null.
+      bitmap = new FixedBitmapData(width, height, true, 0);
+    }
     camera.bgColor = bgColor;
   }
 
@@ -105,6 +114,9 @@ class FrameBuffer
     {
       texture.dispose();
       texture = null;
+    }
+    if (bitmap != null)
+    {
       bitmap.dispose();
       bitmap = null;
     }

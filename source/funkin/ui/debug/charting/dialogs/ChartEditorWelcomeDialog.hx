@@ -147,12 +147,23 @@ class ChartEditorWelcomeDialog extends ChartEditorBaseDialog
       if (songData == null) continue;
 
       var songName:Null<String> = songData.getDifficulty('normal')?.songName;
-      if (songName == null) songName = songData.getDifficulty()?.songName;
-      if (songName == null) // Still null?
+      if (songName == null)
       {
-        trace(' WARNING '.warning() + ' Could not fetch song name for ${targetSongId}');
-        continue;
+        var anyDiff:Null<String> = songData.listDifficulties(Constants.DEFAULT_VARIATION, null, true, true)[0];
+        if (anyDiff != null) songName = songData.getDifficulty(anyDiff, Constants.DEFAULT_VARIATION)?.songName;
       }
+      if (songName == null)
+      {
+        for (meta in songData.getRawMetadata())
+        {
+          if (meta != null && meta.songName != null && meta.songName != '')
+          {
+            songName = meta.songName;
+            break;
+          }
+        }
+      }
+      if (songName == null || songName == '') songName = targetSongId;
 
       this.addTemplateSong(songName, targetSongId, (_) ->
       {

@@ -109,23 +109,37 @@ class Main extends Sprite
     }, 99);
     #end
 
+    // Detect console/TV browsers and WebGL capability before deciding whether a
+    // software renderer is fatal (console-compat safe mode, see WebCompat).
+    funkin.util.WebCompat.init();
+
     // Manually crash the game when using a software renderer in order to give a nicer error message.
     var context = stage.window.context.type;
     if (context != WEBGL && context != OPENGL && context != OPENGLES)
     {
-      var tech:String = #if web 'WebGL' #elseif desktop 'OpenGL' #else 'OpenGL ES' #end;
-      var requiredVersion:String = #if web '$tech 1.0 or newer' #elseif desktop '$tech 3.0 or newer' #else '$tech 2.0 or newer' #end;
-      var desc:String = 'Failed to initialize the $tech rendering context!\n\n';
-      #if web
-      desc += 'Make sure your graphics card supports $requiredVersion, your graphics drivers are up to date, and hardware acceleration is enabled on your browser.';
-      #elseif desktop
-      desc += 'Make sure your graphics card supports $requiredVersion, and your graphics drivers are up to date.';
-      #else
-      desc += 'Make sure your device supports $requiredVersion.';
-      #end
+      if (context == CANVAS && funkin.util.WebCompat.safeMode)
+      {
+        // Console-compat safe mode (PlayStation browsers, machines without WebGL,
+        // or -Dcanvas builds): lime already fell back to the Canvas renderer.
+        // Boot anyway with a warning instead of aborting.
+        trace('Booting with Canvas renderer (console-compat safe mode: ${funkin.util.WebCompat.platform}).');
+      }
+      else
+      {
+        var tech:String = #if web 'WebGL' #elseif desktop 'OpenGL' #else 'OpenGL ES' #end;
+        var requiredVersion:String = #if web '$tech 1.0 or newer' #elseif desktop '$tech 3.0 or newer' #else '$tech 2.0 or newer' #end;
+        var desc:String = 'Failed to initialize the $tech rendering context!\n\n';
+        #if web
+        desc += 'Make sure your graphics card supports $requiredVersion, your graphics drivers are up to date, and hardware acceleration is enabled on your browser.';
+        #elseif desktop
+        desc += 'Make sure your graphics card supports $requiredVersion, and your graphics drivers are up to date.';
+        #else
+        desc += 'Make sure your device supports $requiredVersion.';
+        #end
 
-      WindowUtil.showError('Failed to initialize $tech', desc);
-      System.exit(1);
+        WindowUtil.showError('Failed to initialize $tech', desc);
+        System.exit(1);
+      }
     }
 
     setupGame();
@@ -177,7 +191,7 @@ class Main extends Sprite
     // This allows the blend mode shader to work everywhere.
     untyped FlxG.cameras = new funkin.graphics.FunkinCameraFrontEnd();
 
-    var framerate:Int = Preferences.unlockedFramerate ? 0 : Preferences.framerate;
+    var framerate:Int = Preferences.unlockedFramerate ? Preferences.UNCAPPED_FRAMERATE : Preferences.framerate;
 
     var game:FlxGame = new FlxGame(gameWidth, gameHeight, initialState, framerate, framerate, skipSplash,
       (FlxG.stage.window.fullscreen || Preferences.autoFullscreen));

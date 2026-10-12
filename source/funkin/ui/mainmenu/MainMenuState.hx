@@ -232,7 +232,12 @@ class MainMenuState extends MusicBeatState
     initLeftWatermarkText();
 
     // First-launch prompt: ask for a leaderboard username once per session.
+    #if debug
+    // Debug builds: prompt instantly, at most once ever (persisted flag).
+    if (!Save.instance.hasPromptedLeaderboardUsername.value) maybePromptForUsername();
+    #else
     FlxTimer.wait(1.0, maybePromptForUsername);
+    #end
   }
 
   /**
@@ -284,6 +289,7 @@ class MainMenuState extends MusicBeatState
    * On first launch (empty leaderboard username), ask the player to pick one.
    * Retries briefly until the menu is fully interactive and no other substate is open.
    * Web builds never prompt: they submit as UUID-backed guests.
+   * Debug builds prompt at most once ever (persisted flag); release keeps the per-session behavior.
    */
   function maybePromptForUsername():Void
   {
@@ -307,6 +313,12 @@ class MainMenuState extends MusicBeatState
       FlxTimer.wait(0.5, maybePromptForUsername);
       return;
     }
+
+    #if debug
+    // Debug builds nag at most once ever; the flag is ignored in release.
+    Save.instance.hasPromptedLeaderboardUsername.value = true;
+    Save.instance.flush();
+    #end
 
     uiStateMachine.transition(Interacting);
     persistentUpdate = false;

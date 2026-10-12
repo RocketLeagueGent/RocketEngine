@@ -14,6 +14,7 @@ import funkin.graphics.FunkinSprite;
 import funkin.ui.MusicBeatState;
 import funkin.audio.FunkinSound;
 import funkin.ui.AtlasText;
+import funkin.save.Save;
 import openfl.Assets;
 import funkin.ui.mainmenu.MainMenuState;
 #if mobile
@@ -43,8 +44,21 @@ class TitleState extends MusicBeatState
     curWacky = FlxG.random.getObject(getIntroTextShit());
     funkin.FunkinMemory.cacheSound(Paths.music('girlfriendsRingtone/girlfriendsRingtone'));
 
-    // DEBUG BULLSHIT
+    // First launch: warn about flashing lights before the intro starts.
+    if (!Save.instance.hasSeenFlashingLightsWarning.value)
+    {
+      var warning = new FlashingLightsWarningState();
+      warning.closeCallback = beginIntro;
+      openSubState(warning);
+    }
+    else
+    {
+      beginIntro();
+    }
+  }
 
+  function beginIntro():Void
+  {
     if (!initialized) new FlxTimer().start(1, function(tmr:FlxTimer)
     {
       startIntro();

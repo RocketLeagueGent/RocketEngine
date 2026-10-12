@@ -29,6 +29,11 @@ class FileUtil
   public static final FILE_FILTER_FNFS:FileFilter = new FileFilter('Friday Night Funkin\' Stage', '*.fnfs');
 
   /**
+   * File filter for Psych Engine chart pack files.
+   */
+  public static final FILE_FILTER_PSYCHCHART:FileFilter = new FileFilter('Psych Engine Chart Pack', '*.psychchart');
+
+  /**
    * File filter for JSON data files.
    */
   public static final FILE_FILTER_JSON:FileFilter = new FileFilter('JSON Data File', '*.json');

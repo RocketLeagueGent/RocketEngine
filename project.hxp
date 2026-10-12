@@ -611,7 +611,9 @@ class Project extends HXProject
 
     // Configure the window.
     // Completely uncapped FPS - no engine frame limit.
-    this.window.fps = 0;
+    // WARNING: lime's HTML5 backend maps fps <= 0 to a 1000ms frame period (1 FPS!).
+    // On web any value >= 60 disables throttling (one update per requestAnimationFrame).
+    this.window.fps = isWeb() ? 60 : 0;
     // Set the window size.
     this.window.width = 1280;
     this.window.height = 720;
@@ -1227,6 +1229,19 @@ class Project extends HXProject
     }
 
     addHaxelib('polymod'); // Modding framework
+
+    // LuaJIT bindings for native Psych Engine Lua mods.
+    // linc_luajit compiles a native C++ shim plus a static Lua library, so it only links on
+    // native C++ targets. Web builds (HTML5: browsers, smart TVs, consoles) are excluded and
+    // Psych Lua scripts are skipped there via `#if cpp` guards in source.
+    switch (this.target)
+    {
+      case Platform.WINDOWS | Platform.MAC | Platform.LINUX | Platform.ANDROID | Platform.IOS:
+        addHaxelib('linc_luajit'); // Lua runtime for Psych Engine Lua mods
+      default:
+      // Web or unsupported target: no Lua support.
+    }
+
     addHaxelib('flixel-animate'); // Texture atlas rendering
 
     addHaxelib('json2object'); // JSON parsing

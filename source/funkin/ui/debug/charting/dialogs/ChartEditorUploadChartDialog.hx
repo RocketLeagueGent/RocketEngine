@@ -93,7 +93,7 @@ class ChartEditorUploadChartDialog extends ChartEditorBaseDialog
 
     this.lock();
 
-    FileUtil.browseForFile('Open Chart', [FileUtil.FILE_FILTER_FNFC], onSelectFile, onCancelBrowse);
+    FileUtil.browseForFile('Open Chart', [FileUtil.FILE_FILTER_FNFC, FileUtil.FILE_FILTER_PSYCHCHART], onSelectFile, onCancelBrowse);
   }
 
   /**
@@ -106,7 +106,16 @@ class ChartEditorUploadChartDialog extends ChartEditorBaseDialog
 
     try
     {
-      var result:Null<Array<String>> = ChartEditorImportExportHandler.loadFromFNFCPath(chartEditorState, path.toString());
+      var ext:String = (path.ext ?? '').toLowerCase();
+      var result:Null<Array<String>> = null;
+      if (ext == Constants.EXT_PSYCHCHART)
+      {
+        result = ChartEditorImportExportHandler.loadFromPsychChartPath(chartEditorState, path.toString());
+      }
+      else
+      {
+        result = ChartEditorImportExportHandler.loadFromFNFCPath(chartEditorState, path.toString());
+      }
       if (result != null)
       {
         chartEditorState.success('Loaded Chart',
@@ -135,7 +144,16 @@ class ChartEditorUploadChartDialog extends ChartEditorBaseDialog
     {
       try
       {
-        var result:Null<Array<String>> = ChartEditorImportExportHandler.loadFromFNFC(chartEditorState, selectedFile.bytes);
+        var ext:String = selectedFile.name != null ? selectedFile.name.split('.').pop().toLowerCase() : '';
+        var result:Null<Array<String>> = null;
+        if (ext == Constants.EXT_PSYCHCHART)
+        {
+          result = ChartEditorImportExportHandler.loadFromPsychChart(chartEditorState, selectedFile.bytes);
+        }
+        else
+        {
+          result = ChartEditorImportExportHandler.loadFromFNFC(chartEditorState, selectedFile.bytes);
+        }
         if (result != null)
         {
           chartEditorState.success('Loaded Chart',

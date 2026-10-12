@@ -351,7 +351,19 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
   {
     if (force)
     {
-      clearCharts();
+      // Psych/mod songs built via buildRaw already carry in-memory charts with no
+      // registry file on disk. Clearing first would wipe those notes and leave
+      // PlayState with a null chart. Only clear when the registry can resupply.
+      var hasRegistryCharts:Bool = false;
+      for (vari in variations)
+      {
+        if (SongRegistry.instance.fetchEntryChartVersion(id, vari) != null)
+        {
+          hasRegistryCharts = true;
+          break;
+        }
+      }
+      if (hasRegistryCharts) clearCharts();
     }
 
     for (vari in variations)

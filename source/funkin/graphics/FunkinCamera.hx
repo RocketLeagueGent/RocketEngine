@@ -106,6 +106,14 @@ class FunkinCamera extends FlxCamera
   var _cameraTexture:FixedBitmapData;
   var _cameraMatrix:FlxMatrix;
 
+  /**
+   * Whether a GL rendering context (Context3D) was available at construction.
+   * `false` when booting on the canvas renderer (console safe mode, see
+   * `WebCompat`) — the GL-only objects above are null then, and the shader
+   * blend path in `drawPixels` / `destroy` is skipped.
+   */
+  var hasGL:Bool = true;
+
   @:nullSafety(Off)
   public function new(id:String = 'unknown', x:Int = 0, y:Int = 0, width:Int = 0, height:Int = 0, zoom:Float = 0)
   {
@@ -116,10 +124,24 @@ class FunkinCamera extends FlxCamera
     _backgroundFrame = new FlxFrame(new FlxGraphic('', null));
     _backgroundFrame.frame = new FlxRect();
 
-    _blendShader = new RuntimeCustomBlendShader();
+    // Console safe mode (canvas renderer) has no Context3D: skip the GL-only
+    // objects so the constructor can't crash; drawPixels falls back to the
+    // plain draw path when hasGL is false.
+    hasGL = Lib.current.stage.context3D != null;
 
-    _backgroundRenderTexture = new RenderTexture(this.width, this.height);
-    _blendRenderTexture = new RenderTexture(this.width, this.height);
+    if (hasGL)
+    {
+      _blendShader = new RuntimeCustomBlendShader();
+
+      _backgroundRenderTexture = new RenderTexture(this.width, this.height);
+      _blendRenderTexture = new RenderTexture(this.width, this.height);
+    }
+    else
+    {
+      _blendShader = null;
+      _backgroundRenderTexture = null;
+      _blendRenderTexture = null;
+    }
 
     _cameraMatrix = new FlxMatrix();
     _cameraTexture = FixedBitmapData.create(this.width, this.height);
@@ -134,7 +156,9 @@ class FunkinCamera extends FlxCamera
 
     // Fallback to the shader implementation if the device doesn't support `KHR_blend_equation_advanced`, or if
     // the specified blend mode requires the shader.
-    if (shouldUseShader)
+    // On the canvas renderer (console safe mode) there is no Context3D, so the
+    // shader path is skipped entirely and the plain draw path is used instead.
+    if (shouldUseShader && hasGL)
     {
       if (crossCameraBlending)
       {
@@ -284,8 +308,11 @@ class FunkinCamera extends FlxCamera
   {
     super.destroy();
 
-    _blendRenderTexture.destroy();
-    _backgroundRenderTexture.destroy();
+    if (hasGL)
+    {
+      _blendRenderTexture.destroy();
+      _backgroundRenderTexture.destroy();
+    }
 
     _cameraTexture.dispose();
   }

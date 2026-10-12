@@ -143,29 +143,46 @@ class WindowUtil
       }
 
       #if html5
-      // TV remote Back/Exit keys (WebOS/Android TV: 461, Tizen: 10009,
-      // Android: 4) never produce Escape in TV browsers. Receiving one means
-      // TV controls are in use: auto-enable TV Mode, then synthesize Escape
-      // so controls.BACK fires.
-      if (e.keyCode == 461 || e.keyCode == 10009 || e.keyCode == 4)
+      // TV remote Back/Exit keys (WebOS/Android TV: 461, Tizen BACK: 10009,
+      // Tizen EXIT: 10182, Android: 4) never produce Escape in TV browsers.
+      // Receiving one means TV controls are in use: auto-enable TV Mode, then
+      // synthesize Escape so controls.BACK fires.
+      if (e.keyCode == 461 || e.keyCode == 10009 || e.keyCode == 10182 || e.keyCode == 4)
       {
         e.preventDefault();
         if (!Preferences.tvMode) Preferences.tvMode = true;
         openfl.Lib.current.stage.dispatchEvent(
           new openfl.events.KeyboardEvent(openfl.events.KeyboardEvent.KEY_DOWN, true, true, 0, 27));
       }
+      // Android TV remote D-Pad center/select (23) never produces Enter in TV
+      // browsers. Receiving one means TV controls are in use: auto-enable TV
+      // Mode, then synthesize Enter so menu selection works.
+      // NOTE: 66 (Android KEYCODE_ENTER) is deliberately never remapped.
+      else if (e.keyCode == 23)
+      {
+        e.preventDefault();
+        if (!Preferences.tvMode) Preferences.tvMode = true;
+        openfl.Lib.current.stage.dispatchEvent(
+          new openfl.events.KeyboardEvent(openfl.events.KeyboardEvent.KEY_DOWN, true, true, 0, 13));
+      }
       #end
     });
 
     #if html5
-    // Matching key-up so the synthesized Escape releases cleanly.
+    // Matching key-up so the synthesized Escape/Enter releases cleanly.
     openfl.Lib.current.stage.addEventListener(openfl.events.KeyboardEvent.KEY_UP, (e:openfl.events.KeyboardEvent) ->
     {
-      if (e.keyCode == 461 || e.keyCode == 10009 || e.keyCode == 4)
+      if (e.keyCode == 461 || e.keyCode == 10009 || e.keyCode == 10182 || e.keyCode == 4)
       {
         e.preventDefault();
         openfl.Lib.current.stage.dispatchEvent(
           new openfl.events.KeyboardEvent(openfl.events.KeyboardEvent.KEY_UP, true, true, 0, 27));
+      }
+      else if (e.keyCode == 23)
+      {
+        e.preventDefault();
+        openfl.Lib.current.stage.dispatchEvent(
+          new openfl.events.KeyboardEvent(openfl.events.KeyboardEvent.KEY_UP, true, true, 0, 13));
       }
     });
     #end

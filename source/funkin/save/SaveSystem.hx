@@ -9,6 +9,15 @@ import flixel.util.FlxSave;
  */
 class SaveSystem
 {
+  /**
+   * The live `RawSaveData` object owned by the active `Save` instance.
+   * `FlxG.save.data` is a SEPARATE Dynamic bag: `SaveProperty` setters mutate only
+   * this object, so `flush()` mirrors its fields into `FlxG.save.data` right before
+   * serializing. Set by the `Save` constructor; never read back through
+   * `Save.instance` (that getter can trigger a reload mid-construction).
+   */
+  public var activeData:Dynamic = null;
+
   public function new():Void
   {
   }
@@ -18,7 +27,28 @@ class SaveSystem
    */
   public function flush():Void
   {
+    syncActiveData();
     FlxG.save.flush();
+  }
+
+  /**
+   * Copy every field of the active `Save` data into `FlxG.save.data` so the
+   * serialized file reflects `SaveProperty` writes (awards, volume, leaderboard,
+   * chart-editor options...). Shallow top-level copy: after load's `mergeData`
+   * the nested objects/arrays are shared references anyway, so only field
+   * REPLACEMENTS (the SaveProperty setter pattern) actually need this.
+   */
+  function syncActiveData():Void
+  {
+    if (activeData == null || FlxG.save == null || !FlxG.save.isBound) return;
+
+    var target:Dynamic = FlxG.save.data;
+    if (target == null) return;
+
+    for (field in Reflect.fields(activeData))
+    {
+      Reflect.setField(target, field, Reflect.field(activeData, field));
+    }
   }
 
   public function clearSlot(slot:Int):Save

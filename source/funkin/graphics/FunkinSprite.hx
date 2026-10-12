@@ -788,6 +788,11 @@ class FunkinSprite extends FlxAnimate
 
   override function checkRenderTexture():Bool
   {
+    // Console safe mode (canvas renderer) has no Context3D: render textures
+    // and GPU filters can't work there, so keep the plain CPU draw path.
+    // Filters degrade to "not applied" on this renderer.
+    if (FlxG.stage.context3D == null) return false;
+
     // Forcefully enable render texture when we have filters.
     if (filters != null && filters.length > 0) return true;
 

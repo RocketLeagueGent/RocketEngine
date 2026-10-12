@@ -305,7 +305,7 @@ class FunkinMemory
     var sprite = new flixel.FlxSprite();
     sprite.loadGraphic(graphic);
     sprite.draw(); // Draw sprite and load it into game's memory.
-    graphic.bitmap?.getTexture(FlxG.stage.context3D); // Just in case that didn't work...
+    if (FlxG.stage.context3D != null) graphic.bitmap?.getTexture(FlxG.stage.context3D); // Just in case that didn't work... (needs a GL context; skipped on the canvas renderer)
     sprite.destroy();
   }
 
@@ -385,28 +385,39 @@ class FunkinMemory
       return;
     }
 
-    var sound:Null<Sound> = Assets.getSound(key, true);
-    if (sound == null)
+    // Check the filesystem first for loose audio (e.g. Psych mods): on native,
+    // Assets.getSound throws on a missing manifest entry instead of returning null,
+    // so we'd never reach a fallback below it.
+    #if sys
+    if (funkin.util.FileUtil.fileExists(key))
     {
-      #if sys
-      // Loose filesystem audio (e.g. Psych mods) isn't in the manifest; read it from
-      // disk once and register it in openfl's cache so every later load reuses this
-      // single instance instead of reading the file again.
-      if (funkin.util.FileUtil.fileExists(key))
+      try
       {
-        try
+        var fileSound:Null<Sound> = Sound.fromFile(key);
+        if (fileSound != null)
         {
-          sound = Sound.fromFile(key);
-          if (sound != null) Assets.cache.setSound(key, sound);
-        }
-        catch (e:Dynamic)
-        {
-          trace('FunkinMemory.cacheSound: failed to read "$key": $e');
+          Assets.cache.setSound(key, fileSound);
+          currentCachedSounds.set(key, fileSound);
+          return;
         }
       }
-      #end
-      if (sound == null) return;
+      catch (e:Dynamic)
+      {
+        trace('FunkinMemory.cacheSound: failed to read "$key": $e');
+      }
     }
+    #end
+
+    var sound:Null<Sound> = null;
+    try
+    {
+      sound = Assets.getSound(key, true);
+    }
+    catch (e:Dynamic)
+    {
+      trace('FunkinMemory.cacheSound: no sound asset "$key": $e');
+    }
+    if (sound == null) return;
     currentCachedSounds.set(key, sound);
   }
 
@@ -418,29 +429,41 @@ class FunkinMemory
   {
     if (permanentCachedSounds.exists(key)) return;
 
-    var sound:Null<Sound> = Assets.getSound(key, true);
-    if (sound == null)
+    // See cacheSound(): check disk first, Assets.getSound throws on native for missing entries.
+    #if sys
+    if (funkin.util.FileUtil.fileExists(key))
     {
-      #if sys
-      // See cacheSound(): filesystem audio (e.g. Psych mods) lives outside the manifest.
-      if (funkin.util.FileUtil.fileExists(key))
+      try
       {
-        try
+        var fileSound:Null<Sound> = Sound.fromFile(key);
+        if (fileSound != null)
         {
-          sound = Sound.fromFile(key);
-          if (sound != null) Assets.cache.setSound(key, sound);
-        }
-        catch (e:Dynamic)
-        {
-          trace('FunkinMemory.permanentCacheSound: failed to read "$key": $e');
+          Assets.cache.setSound(key, fileSound);
+          permanentCachedSounds.set(key, fileSound);
+          currentCachedSounds.set(key, fileSound);
+          return;
         }
       }
-      #end
-      if (sound == null) return;
+      catch (e:Dynamic)
+      {
+        trace('FunkinMemory.permanentCacheSound: failed to read "$key": $e');
+      }
     }
+    #end
+
+    var sound:Null<Sound> = null;
+    try
+    {
+      sound = Assets.getSound(key, true);
+    }
+    catch (e:Dynamic)
+    {
+      trace('FunkinMemory.permanentCacheSound: no sound asset "$key": $e');
+    }
+    if (sound == null) return;
     permanentCachedSounds.set(key, sound);
 
-    if (sound != null) currentCachedSounds.set(key, sound);
+    currentCachedSounds.set(key, sound);
   }
 
   /**

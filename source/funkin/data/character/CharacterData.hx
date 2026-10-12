@@ -227,6 +227,18 @@ class CharacterDataParser
    */
   public static function fetchCharacter(charId:String, debug:Bool = false):Null<BaseCharacter>
   {
+    #if sys
+    if (charId != null && charId != '' && !characterCache.exists(charId))
+    {
+      // Psych Engine character not in the V-Slice registry; convert and cache it.
+      var psychData:Null<CharacterData> = funkin.modding.PsychModHandler.getCharacterData(charId);
+      if (psychData != null)
+      {
+        characterCache.set(charId, psychData);
+      }
+    }
+    #end
+
     if (charId == null || charId == '' || !characterCache.exists(charId))
     {
       // Gracefully handle songs that don't use this character,

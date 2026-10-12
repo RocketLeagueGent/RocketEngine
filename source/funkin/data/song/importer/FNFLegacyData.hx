@@ -20,10 +20,14 @@ class LegacySongData
   public var speed:Either<Float, LegacyScrollSpeeds>;
   @:optional
   public var stageDefault:Null<String>;
+  @:optional
+  public var gfVersion:Null<String>;
   public var bpm:Float;
   @:jcustomparse(funkin.data.DataParse.eitherLegacyNoteData)
   public var notes:Either<Array<LegacyNoteSection>, LegacyNoteData>;
   public var song:String; // Song name
+  @:optional
+  public var events:Null<Array<Dynamic>>;
 
   public function new()
   {

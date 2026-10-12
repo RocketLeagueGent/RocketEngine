@@ -752,6 +752,8 @@ class PlayState extends MusicBeatSubState
 
     // Apply parameters.
     currentSong = params.targetSong ?? throw 'targetSong should not be null';
+    // Prioritize the owning Psych mod when resolving modded assets (images, stages, characters) for this song.
+    funkin.modding.PsychModHandler.currentModDirectory = funkin.modding.PsychModHandler.getModIdForSong(currentSong.id) ?? '';
     if (params.targetDifficulty != null) currentDifficulty = params.targetDifficulty;
     previousDifficulty = currentDifficulty;
     if (params.targetVariation != null) currentVariation = params.targetVariation;
@@ -952,6 +954,9 @@ class PlayState extends MusicBeatSubState
     // The song is loaded and in the process of starting.
     // This gets set back to false when the chart actually starts.
     startingSong = true;
+
+    // Boot Psych Lua scripts for this song before the countdown so onCreate/onStartCountdown fire in order.
+    funkin.modding.psychlua.PsychLuaHandler.loadPlayStateScripts(currentSong.id);
 
     // Call a script event to start the countdown.
     // Songs with cutscenes should call event.cancel().
@@ -1470,6 +1475,8 @@ class PlayState extends MusicBeatSubState
       if (songEventsToActivate.length > 0)
       {
         trace('Found ${songEventsToActivate.length} event(s) to activate.');
+        // TEMP DEBUG: confirm the query side fires (roadkill QA).
+        funkin.play.stage.LimoRoadkill.dbg('PlayState activated ${songEventsToActivate.length} event(s) at ${Conductor.instance.songPosition}');
         for (event in songEventsToActivate)
         {
           // If an event is trying to play, but it's over 1 second old, skip it.
@@ -1853,6 +1860,7 @@ class PlayState extends MusicBeatSubState
 
   override public function destroy():Void
   {
+    funkin.modding.psychlua.PsychLuaHandler.stopPlayStateScripts(true);
     performCleanup();
 
     #if mobile
@@ -1994,6 +2002,21 @@ class PlayState extends MusicBeatSubState
   function loadStage(id:String):Void
   {
     currentStage = StageRegistry.instance.fetchEntry(id);
+
+    if (currentStage == null)
+    {
+      // Psych Engine stage: not preloaded into the registry entries, but
+      // StageRegistry.parseEntryDataWithMigration can convert it on demand.
+      try
+      {
+        currentStage = new funkin.play.stage.Stage(id);
+      }
+      catch (e:Dynamic)
+      {
+        trace('PlayState: failed to construct stage "$id": $e');
+        currentStage = null;
+      }
+    }
 
     if (currentStage != null)
     {
@@ -2956,6 +2979,9 @@ class PlayState extends MusicBeatSubState
     playerStrumline.noteVibrations.tryNoteVibration();
   }
 
+  // TEMP DEBUG: "correct hits count as misses" diagnosis — logs the first 30 hits (strip before commit).
+  var dbgHitCount:Int = 0;
+
   function goodNoteHit(note:NoteSprite, input:PreciseInputEvent):Void
   {
     // Calculate the input latency (do this as late as possible).
@@ -2970,6 +2996,13 @@ class PlayState extends MusicBeatSubState
 
     var score = Scoring.scoreNote(noteDiff, PBOT1);
     var daRating = Scoring.judgeNote(noteDiff, PBOT1);
+
+    // TEMP DEBUG: capture runtime latency/judgment values (strip before commit).
+    if (dbgHitCount < 30)
+    {
+      dbgHitCount++;
+      funkin.play.stage.LimoRoadkill.dbg('HIT#$dbgHitCount latMs=$inputLatencyMs inTs=${input.timestamp.toFloat()} now=${PreciseInputManager.getCurrentTimestamp().toFloat()} songPos=${Conductor.instance.songPosition} noteT=${note.noteData.time} diff=$noteDiff rating=$daRating score=$score');
+    }
 
     var healthChange = 0.0;
     var isComboBreak = false;

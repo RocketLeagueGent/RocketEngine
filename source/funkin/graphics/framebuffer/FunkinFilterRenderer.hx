@@ -37,6 +37,11 @@ class FunkinFilterRenderer implements IFlxDestroyable
     parent.filtered = false;
     if (parent.filters == null || parent.filters.length < 1) return;
 
+    // Console safe mode (canvas renderer) has no Context3D: GPU filters can't
+    // run there. checkRenderTexture() normally prevents this path already —
+    // this is defense in depth.
+    if (FlxG.stage.context3D == null) return;
+
     var textureBitmap:BitmapData = parent._renderTexture.graphic.bitmap;
 
     var bounds:FlxRect = FlxRect.get().copyFromFlash(textureBitmap.rect);

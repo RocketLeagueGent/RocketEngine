@@ -720,11 +720,22 @@ class StoryMenuState extends MusicBeatState
 
   function updateProps():Void
   {
-    for (ind => prop in currentLevel.buildProps(levelProps.members))
+    // Snapshot the pool before rebuilding: buildProps() claims pooled props by
+    // assetPath (not index), so the result may be REORDERED relative to the
+    // group. replace()-by-index on a reordered list duplicates members and
+    // drops others, leaving props behind the background after refresh().
+    // clear() only empties the members array — it never destroys the sprites —
+    // so pooled props survive with their idle animations intact.
+    var pooled:Array<LevelProp> = [for (prop in levelProps.members) if (prop != null) prop];
+    var nextProps:Array<LevelProp> = currentLevel.buildProps(pooled);
+
+    levelProps.clear();
+
+    for (prop in nextProps)
     {
       prop.x += (FullScreenScaleMode.gameCutoutSize.x / 4);
       prop.zIndex = 1000;
-      if (levelProps.members[ind] != prop) levelProps.replace(levelProps.members[ind], prop) ?? levelProps.add(prop);
+      levelProps.add(prop);
     }
 
     refresh();

@@ -10,9 +10,27 @@ class LevelProp extends Bopper
 
   function set_propData(value:LevelPropData):LevelPropData
   {
-    // Only reset the prop if the asset path has changed.
+    // Only reset the prop if the data actually changed.
     if (propData == null || !(thx.Dynamics.equals(value, propData)))
     {
+      // Same spritesheet + same animation definitions: cosmetic fields only.
+      // Reloading frames here would restart the idle animation every time the
+      // player scrolls between levels (e.g. tutorial's danceEvery:2 vs the
+      // default 1.0), which is exactly the "props reset on up/down" bug.
+      if (canUpdateInPlace(value))
+      {
+        // Assign the field from INSIDE the setter: Haxe compiles that as a
+        // physical write. applyDataInPlace() used to do `this.propData = value`
+        // itself, but a property write from a sibling method RE-ENTERS this
+        // setter — and since the assetPath still matches, canUpdateInPlace
+        // stays true forever: infinite recursion -> stack overflow -> the
+        // story-menu week-switch crash (tutorial -> week 1).
+        var previousStartingAnimation:String = propData.startingAnimation;
+        this.propData = value;
+        applyDataInPlace(previousStartingAnimation, value);
+        return this.propData;
+      }
+
       this.propData = value;
 
       this.visible = this.propData != null;
@@ -22,6 +40,47 @@ class LevelProp extends Bopper
     }
 
     return this.propData;
+  }
+
+  /**
+   * Whether `value` reuses the current spritesheet and animation definitions.
+   * When true, cosmetic fields can be applied without reloading frames.
+   */
+  function canUpdateInPlace(value:LevelPropData):Bool
+  {
+    if (value == null || propData == null) return false;
+    if (propData.assetPath != value.assetPath) return false;
+    if (this.frames == null || this.frames.numFrames == 0) return false; // Never loaded (or failed to load): force a full apply.
+    return thx.Dynamics.equals(propData.animations, value.animations);
+  }
+
+  /**
+   * Apply cosmetic changes (position, scale, alpha, flips, bop rate) in place.
+   * Leaves frames and animation state untouched so idles keep playing mid-scroll.
+   * MUST NOT assign `this.propData` — see set_propData(): property writes from
+   * a sibling method re-enter the setter and recurse forever. The caller has
+   * already stored the new value; `previousStartingAnimation` is passed in
+   * because `propData` now points at the new data.
+   */
+  function applyDataInPlace(previousStartingAnimation:String, value:LevelPropData):Void
+  {
+    this.visible = true;
+    danceEvery = value.danceEvery;
+
+    var scale:Float = value.scale * (value.isPixel ? 6 : 1);
+    this.scale.set(scale, scale);
+    this.antialiasing = !value.isPixel;
+    this.alpha = value.alpha;
+    this.x = value.offsets[0];
+    this.y = value.offsets[1];
+    this.flipX = value.flipX;
+    this.flipY = value.flipY;
+
+    // Only switch animations if the requested starting animation actually changed.
+    if (value.startingAnimation != previousStartingAnimation && value.startingAnimation != '' && this.hasAnimation(value.startingAnimation))
+    {
+      this.playAnimation(value.startingAnimation, true);
+    }
   }
 
   public function new(propData:LevelPropData)

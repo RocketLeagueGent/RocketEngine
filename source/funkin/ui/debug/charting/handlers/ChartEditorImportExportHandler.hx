@@ -11,9 +11,12 @@ import funkin.util.FileUtil.FileWriteMode;
 import haxe.io.Bytes;
 import funkin.play.song.Song;
 import funkin.data.song.SongData.SongChartData;
+import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongMetadata;
+import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongRegistry;
 import funkin.data.song.importer.ChartManifestData;
+import funkin.util.file.PsychChartUtil;
 import thx.semver.Version as SemverVersion;
 
 /**
@@ -51,6 +54,7 @@ class ChartEditorImportExportHandler
       if (metadataClone != null) songMetadata.set(variation, metadataClone);
 
       var chartData:Null<SongChartData> = SongRegistry.instance.parseEntryChartData(songId, metadata.variation);
+      if (chartData == null) chartData = buildChartDataFromSong(song, variation);
       if (chartData != null) songChartData.set(variation, chartData);
     }
 
@@ -129,6 +133,28 @@ class ChartEditorImportExportHandler
     }
 
     trace('===============END');
+  }
+
+  static function buildChartDataFromSong(song:Song, variation:String):Null<SongChartData>
+  {
+    var notes:Map<String, Array<SongNoteData>> = [];
+    var scrollSpeed:Map<String, Float> = [];
+    var events:Array<SongEventData> = [];
+    var foundAny:Bool = false;
+
+    for (diffId in song.listDifficulties(variation, null, true, true))
+    {
+      var diff:Null<SongDifficulty> = song.getDifficulty(diffId, variation);
+      if (diff == null || diff.notes == null) continue;
+
+      notes.set(diffId, diff.notes);
+      scrollSpeed.set(diffId, diff.scrollSpeed ?? 1.0);
+      if (events.length == 0 && diff.events != null) events = diff.events;
+      foundAny = true;
+    }
+
+    if (!foundAny) return null;
+    return new SongChartData(scrollSpeed, events, notes);
   }
 
   /**
@@ -242,6 +268,83 @@ class ChartEditorImportExportHandler
     }
 
     return result;
+  }
+
+  /**
+   * Load a chart's metadata, chart data, and audio from a `.psychchart` file path.
+   * @param state
+   * @param path
+   * @return `null` on failure, `[]` on success, `[warnings]` on success with warnings.
+   */
+  public static function loadFromPsychChartPath(state:ChartEditorState, path:String):Null<Array<String>>
+  {
+    var bytes:Null<Bytes> = FileUtil.readBytesFromPath(path);
+    if (bytes == null) return null;
+
+    trace('Loaded ${bytes.length} bytes from $path');
+
+    var result:Null<Array<String>> = loadFromPsychChart(state, bytes);
+    if (result != null)
+    {
+      state.currentWorkingFilePath = path;
+      state.saveDataDirty = false;
+    }
+
+    return result;
+  }
+
+  /**
+   * Load a chart's metadata, chart data, and audio from a `.psychchart` archive.
+   * @param state
+   * @param bytes
+   * @return `null` on failure, `[]` on success, `[warnings]` on success with warnings.
+   */
+  public static function loadFromPsychChart(state:ChartEditorState, bytes:Bytes):Null<Array<String>>
+  {
+    var output:Array<String> = [];
+
+    var maps = PsychChartUtil.loadSongMapsFromPsychChartBytes(bytes);
+    var songId:String = maps.songId;
+
+    var songMetadatas:Map<String, SongMetadata> = [];
+    songMetadatas.set(Constants.DEFAULT_VARIATION, maps.metadata);
+
+    var songChartDatas:Map<String, SongChartData> = [];
+    songChartDatas.set(Constants.DEFAULT_VARIATION, maps.chartData);
+
+    loadSong(state, songMetadatas, songChartDatas, new ChartManifestData(songId));
+
+    state.sortChartData();
+
+    ChartEditorAudioHandler.wipeInstrumentalData(state);
+    ChartEditorAudioHandler.wipeVocalData(state);
+
+    var instBytes:Null<Bytes> = PsychChartUtil.findAudioBytes(bytes, 'inst');
+    if (instBytes != null)
+    {
+      if (!ChartEditorAudioHandler.loadInstFromBytes(state, instBytes, '')) output.push('Could not parse instrumental.');
+    }
+    else
+    {
+      output.push('No instrumental found in archive.');
+    }
+
+    var voicesBytes:Null<Bytes> = PsychChartUtil.findAudioBytes(bytes, 'voices');
+    if (voicesBytes != null)
+    {
+      var playerCharId:String = maps.metadata?.playData?.characters?.player ?? Constants.DEFAULT_CHARACTER;
+      if (!ChartEditorAudioHandler.loadVocalsFromBytes(state, voicesBytes, playerCharId, '')) output.push('Could not parse vocals.');
+    }
+    else
+    {
+      output.push('No vocals found in archive.');
+    }
+
+    state.switchToCurrentInstrumental();
+    state.postLoadInstrumental();
+    state.refreshToolbox(ChartEditorState.CHART_EDITOR_TOOLBOX_METADATA_LAYOUT);
+
+    return output;
   }
 
   /**
@@ -566,6 +669,91 @@ class ChartEditorImportExportHandler
       try
       {
         FileUtil.saveChartAsFNFC(zipEntries, onSave, onCancel, '${state.currentSongId}.${Constants.EXT_CHART}');
+        state.saveDataDirty = false;
+      }
+      catch (e)
+      {
+      }
+    }
+  }
+
+  /**
+   * Export the current song as a `.psychchart` zip (Psych chart JSONs + optional audio).
+   * @param force Whether to export without prompting. `false` will prompt the user for a location.
+   * @param targetPath Where to export if `force` is `true`.
+   * @param onSaveCb Callback for when the file is saved.
+   * @param onCancelCb Callback for when saving is cancelled.
+   */
+  public static function exportAllSongDataAsPsychChart(state:ChartEditorState, force:Bool = false, targetPath:Null<String>, ?onSaveCb:String->Void,
+      ?onCancelCb:Void->Void):Void
+  {
+    var songId:String = state.currentSongId;
+    var metadata:SongMetadata = state.currentSongMetadata;
+    var chartData:SongChartData = state.currentSongChartData;
+    var difficulties:Array<String> = state.availableDifficulties.copy();
+
+    if (difficulties.indexOf(state.selectedDifficulty) < 0) difficulties.push(state.selectedDifficulty);
+
+    var zipEntries:Array<haxe.zip.Entry> = PsychChartUtil.buildPsychChartZipEntries(songId, metadata, chartData, difficulties);
+
+    // Bundle audio if loaded.
+    var instBytes:Null<Bytes> = state.audioInstTrackData != null ? state.audioInstTrackData.get('') : null;
+    var voicesBytes:Null<Bytes> = null;
+    if (state.audioVocalTrackData != null)
+    {
+      for (k => v in state.audioVocalTrackData)
+      {
+        voicesBytes = v;
+        break;
+      }
+    }
+    PsychChartUtil.appendAudioEntries(zipEntries, songId, instBytes, voicesBytes);
+
+    trace('Exporting ${zipEntries.length} files as Psych Chart...');
+
+    if (force && targetPath != null)
+    {
+      try
+      {
+        FileUtil.saveFilesAsZIPToPath(zipEntries, targetPath, Force);
+        state.saveDataDirty = false;
+        if (onSaveCb != null) onSaveCb(targetPath);
+      }
+      catch (e)
+      {
+        if (onCancelCb != null) onCancelCb();
+      }
+    }
+    else
+    {
+      var onSave:Array<String>->Void = function(paths:Array<String>)
+      {
+        if (paths.length != 1)
+        {
+          trace(' WARNING '.warning() + ' Could not get save path.');
+          state.applyWindowTitle();
+        }
+        else
+        {
+          trace('Saved to "${paths[0]}"');
+          state.currentWorkingFilePath = paths[0];
+          state.applyWindowTitle();
+          if (onSaveCb != null) onSaveCb(paths[0]);
+        }
+      };
+
+      var onCancel:Void->Void = function()
+      {
+        trace('Export cancelled.');
+        if (onCancelCb != null) onCancelCb();
+      };
+
+      try
+      {
+        FileUtil.saveFile('Save as Psych Chart...', FileUtil.createZIPFromEntries(zipEntries), [FileUtil.FILE_FILTER_PSYCHCHART], function(path:String)
+        {
+          if (onSaveCb != null) onSaveCb(path);
+        }, onCancel, '${state.currentSongId}.${Constants.EXT_PSYCHCHART}');
         state.saveDataDirty = false;
       }
       catch (e)

@@ -236,38 +236,50 @@ class Level implements IRegistryEntry<LevelData>
    */
   public function buildProps(?existingProps:Array<LevelProp>):Array<LevelProp>
   {
-    var props:Array<LevelProp> = existingProps == null ? [] : [for (x in existingProps) x];
+    // Pool of reusable props, copied out of the group's live members array.
+    var pool:Array<LevelProp> = existingProps == null ? [] : [for (x in existingProps) if (x != null) x];
+    var claimed:Array<LevelProp> = [];
+    var result:Array<LevelProp> = [];
 
-    if (_data.props.length == 0) return props;
-
-    // Hides unused props
-    if (_data.props.length < props.length)
+    if (_data.props.length == 0)
     {
-      for (i in _data.props.length...props.length)
+      // No props on this level: keep the pool hidden-but-present in the group
+      // so scrolling back reuses it instead of rebuilding from scratch.
+      for (prop in pool)
       {
-        props[i].visible = false;
+        prop.visible = false;
+        result.push(prop);
       }
+      return result;
     }
 
     for (propIndex in 0..._data.props.length)
     {
       var propData:LevelPropData = _data.props[propIndex];
+      if (propData == null) continue;
 
-      // Attempt to reuse the `LevelProp` object.
-      // This prevents animations from resetting.
-      var existingProp:Null<LevelProp> = props[propIndex];
+      // Reuse ANY pooled prop with the same spritesheet, regardless of slot.
+      // Index-based reuse broke whenever levels shift slots (tutorial [gf, bf]
+      // vs week1 [opponent, bf, gf]): the shifted prop got another character's
+      // data, failed the assetPath check, and reloaded frames — resetting idle.
+      var existingProp:Null<LevelProp> = null;
+      for (candidate in pool)
+      {
+        if (candidate.propData == null || claimed.indexOf(candidate) != -1) continue;
+        if (candidate.propData.assetPath != propData.assetPath) continue;
+        existingProp = candidate;
+        break;
+      }
+
       if (existingProp != null)
       {
+        claimed.push(existingProp);
+        // Setter applies cosmetic-only changes when animations still match,
+        // leaving the playing idle untouched (see LevelProp.applyDataInPlace).
         existingProp.propData = propData;
-        if (existingProp.propData == null)
-        {
-          existingProp.visible = false;
-        }
-        else
-        {
-          existingProp.visible = true;
-          existingProp.x = propData.offsets[0] + FlxG.width * 0.25 * propIndex;
-        }
+        existingProp.visible = true;
+        existingProp.x = propData.offsets[0] + FlxG.width * 0.25 * propIndex;
+        result.push(existingProp);
       }
       else
       {
@@ -275,10 +287,19 @@ class Level implements IRegistryEntry<LevelData>
         if (propSprite == null) continue;
 
         propSprite.x = propData.offsets[0] + FlxG.width * 0.25 * propIndex;
-        props.push(propSprite);
+        result.push(propSprite);
       }
     }
 
-    return props;
+    // Unclaimed pool members stay in the result (hidden): they remain part of
+    // the group so the next level scroll can claim them by assetPath again.
+    for (candidate in pool)
+    {
+      if (claimed.indexOf(candidate) != -1) continue;
+      candidate.visible = false;
+      result.push(candidate);
+    }
+
+    return result;
   }
 }

@@ -603,7 +603,12 @@ class Constants
   public static final EXT_CHART:String = 'fnfc';
 
   /**
-   * The file extension used when exporting stage files.
+   * The file extension for Psych Engine chart packages (zip of Psych charts + metadata).
+   */
+  public static final EXT_PSYCHCHART:String = 'psychchart';
+
+  /**
+   * The file extension for stage files.
    */
   public static final EXT_STAGE:String = 'fnfs';
 

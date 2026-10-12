@@ -33,7 +33,9 @@ class FixedBitmapData extends BitmapData
    */
   public static function create(width:Int, height:Int, useGPU:Bool = true):FixedBitmapData
   {
-    if (useGPU)
+    // Console safe mode (canvas renderer) has no Context3D: fall back to a
+    // CPU-side bitmap instead of creating a hardware texture.
+    if (useGPU && Lib.current.stage.context3D != null)
     {
       var texture:TextureBase = _createTexture(width, height);
       return fromTexture(texture);

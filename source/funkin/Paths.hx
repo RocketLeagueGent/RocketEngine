@@ -75,6 +75,12 @@ class Paths implements ConsoleClass
 
   public static function file(file:String, type:AssetType = TEXT, ?library:String):String
   {
+    #if sys
+    // Psych mods keep their files (e.g. sparrow XML) outside the asset manifest; resolve from disk first.
+    var psychPath:Null<String> = funkin.modding.PsychModHandler.resolve(file);
+    if (psychPath != null) return psychPath;
+    #end
+
     return getPath(file, type, library);
   }
 
@@ -182,6 +188,12 @@ class Paths implements ConsoleClass
 
   public static function image(key:String, ?library:String):String
   {
+    #if sys
+    // Psych mods keep their images outside the asset manifest; resolve it from disk first.
+    var psychPath:Null<String> = funkin.modding.PsychModHandler.resolve('images/$key.png');
+    if (psychPath != null) return psychPath;
+    #end
+
     return getPath('images/$key.png', IMAGE, library);
   }
 

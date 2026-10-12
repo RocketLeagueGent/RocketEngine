@@ -550,11 +550,21 @@ class Preferences
     #end
   }
 
+  /**
+   * The framerate value that means "uncapped" on the current platform.
+   *
+   * Native targets treat `0` as uncapped.
+   * HTML5 lime maps `frameRate <= 0` to a 1000ms frame period (1 FPS!),
+   * so web must pass `>= 60`, which disables throttling (one update per requestAnimationFrame).
+   */
+  public static final UNCAPPED_FRAMERATE:Int = #if html5 60 #else 0 #end;
+
   static function toggleFramerateCap(unlocked:Bool):Void
   {
     // The framerate is ALWAYS uncapped - any cap value passed here is ignored.
-    FlxG.drawFramerate = 0;
-    FlxG.updateFramerate = 0;
+    // Update first so the draw setter's update/draw sanity warning never fires.
+    FlxG.updateFramerate = UNCAPPED_FRAMERATE;
+    FlxG.drawFramerate = UNCAPPED_FRAMERATE;
   }
 
   public static function setDebugDisplayMode(mode:DebugDisplayMode):Void

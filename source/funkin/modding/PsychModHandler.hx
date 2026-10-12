@@ -1,9 +1,14 @@
 package funkin.modding;
 
 import funkin.data.song.SongData.SongChartData;
+import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongMetadata;
 import funkin.data.song.importer.FNFLegacyData;
 import funkin.data.song.importer.FNFLegacyImporter;
+import funkin.data.stage.StageData;
+import funkin.data.character.CharacterData;
+import funkin.data.character.CharacterData.CharacterRenderType;
+import funkin.data.animation.AnimationData;
 import funkin.play.song.Song;
 import funkin.util.Constants;
 import funkin.util.FileUtil;
@@ -178,8 +183,12 @@ class PsychModHandler
           var raw:Null<String> = FileUtil.readStringFromPath(chartPath);
           if (raw == null || raw.length == 0) continue;
 
-          var legacy:Null<FNFLegacyData> = FNFLegacyImporter.parseLegacyDataRaw(raw, chartPath);
-          if (legacy == null) continue;
+          var legacy:Null<FNFLegacyData> = parseChartRaw(raw, chartPath);
+          if (legacy == null)
+          {
+            trace('PsychModHandler: failed to parse chart "$chartPath" (not Legacy-wrapped and not Psych-flat).');
+            continue;
+          }
 
           var parsedChart:SongChartData = FNFLegacyImporter.migrateChartData(legacy, diff);
 
@@ -199,6 +208,13 @@ class PsychModHandler
         }
 
         if (metadata == null || chart == null || parsedDiffs.length == 0) continue;
+
+        // Merge Psych events.json (separate file, nested format) into the chart's events.
+        var psychEvents:Array<SongEventData> = loadChartEvents(songId);
+        if (psychEvents.length > 0)
+        {
+          chart.events = chart.events.concat(psychEvents);
+        }
 
         metadata.playData.difficulties = parsedDiffs;
 
@@ -255,6 +271,17 @@ class PsychModHandler
   public static function getModForSong(songId:String):Null<String>
   {
     return songMods.get(normalizeId(songId));
+  }
+
+  /**
+   * The mod ID (folder name) owning a song, suitable for `currentModDirectory`.
+   * @return Mod id, or null when the song isn't from a Psych mod.
+   */
+  public static function getModIdForSong(songId:String):Null<String>
+  {
+    var modRoot:Null<String> = getModForSong(songId);
+    if (modRoot == null) return null;
+    return haxe.io.Path.withoutDirectory(modRoot);
   }
 
   /**
@@ -316,6 +343,60 @@ class PsychModHandler
   }
 
   /**
+   * Load and parse a Psych chart's `events.json` (sibling of the chart files).
+   *
+   * Psych stores song events separately from the chart in `data/<song>/events.json`,
+   * using a nested format: `[[time, [[name, value1, value2], ...]], ...]`.
+   * @return Converted SongEventData list, or empty when the file is absent/invalid.
+   */
+  static function loadChartEvents(songId:String):Array<SongEventData>
+  {
+    var result:Array<SongEventData> = [];
+
+    var dir:Null<String> = chartDirs.get(normalizeId(songId));
+    if (dir == null) return result;
+
+    var eventsPath:String = '$dir/events.json';
+    if (!safeFileExists(eventsPath)) return result;
+
+    var json:Null<Dynamic> = safeReadJson(eventsPath);
+    if (json == null) return result;
+
+    try
+    {
+      var eventsArr:Null<Array<Dynamic>> = Reflect.field(json, 'events');
+      if (eventsArr == null) return result;
+
+      for (entry in eventsArr)
+      {
+        var pair:Array<Dynamic> = cast entry;
+        if (pair == null || pair.length < 2) continue;
+
+        var time:Float = pair[0];
+        var eventList:Array<Dynamic> = cast pair[1];
+        if (eventList == null) continue;
+
+        for (ev in eventList)
+        {
+          var evArr:Array<Dynamic> = cast ev;
+          if (evArr == null || evArr.length < 1) continue;
+
+          var name:String = Std.string(evArr[0]);
+          var v1:String = evArr.length > 1 && evArr[1] != null ? Std.string(evArr[1]) : '';
+          var v2:String = evArr.length > 2 && evArr[2] != null ? Std.string(evArr[2]) : '';
+          result.push(new SongEventData(time, name, {value1: v1, value2: v2}));
+        }
+      }
+    }
+    catch (e:Dynamic)
+    {
+      trace('PsychModHandler: failed to parse events.json for "$songId": $e');
+    }
+
+    return result;
+  }
+
+  /**
    * Resolve an engine-style audio request (`Inst`, `Voices`, `Voices-bf`, `Inst-erect`, ...)
    * against a Psych mod's `songs/<song>/` folder.
    *
@@ -357,6 +438,161 @@ class PsychModHandler
     return stageFiles.get(normalizeId(stageId));
   }
 
+  /**
+   * Convert a Psych Engine stage JSON file into a V-Slice `StageData`.
+   * Psych stages store character positions and camera offsets at the root;
+   * props (from `objects`) are not supported yet.
+   * @return Converted StageData, or null when the file is missing/invalid.
+   */
+  public static function getStageData(stageId:String):Null<StageData>
+  {
+    var path:Null<String> = getStagePath(stageId);
+    if (path == null)
+    {
+      trace('PsychModHandler: no stage file indexed for "$stageId" (${countKeys(stageFiles)} stage(s) indexed).');
+      return null;
+    }
+
+    var json:Null<Dynamic> = safeReadJson(path);
+    if (json == null)
+    {
+      trace('PsychModHandler: stage JSON unreadable at "$path".');
+      return null;
+    }
+
+    try
+    {
+      var data:StageData = new StageData();
+      data.name = stageId;
+      data.cameraZoom = readFloatField(json, 'defaultZoom', 1.0);
+
+      var bfPos:Null<Array<Dynamic>> = readPosField(json, 'boyfriend');
+      if (bfPos != null) data.characters.bf.position = [bfPos[0], bfPos[1]];
+
+      var dadPos:Null<Array<Dynamic>> = readPosField(json, 'opponent');
+      if (dadPos != null) data.characters.dad.position = [dadPos[0], dadPos[1]];
+
+      var gfPos:Null<Array<Dynamic>> = readPosField(json, 'girlfriend');
+      if (gfPos != null) data.characters.gf.position = [gfPos[0], gfPos[1]];
+
+      var bfCam:Null<Array<Dynamic>> = readPosField(json, 'camera_boyfriend');
+      if (bfCam != null) data.characters.bf.cameraOffsets = [bfCam[0], bfCam[1]];
+
+      var dadCam:Null<Array<Dynamic>> = readPosField(json, 'camera_opponent');
+      if (dadCam != null) data.characters.dad.cameraOffsets = [dadCam[0], dadCam[1]];
+
+      var gfCam:Null<Array<Dynamic>> = readPosField(json, 'camera_girlfriend');
+      if (gfCam != null) data.characters.gf.cameraOffsets = [gfCam[0], gfCam[1]];
+
+      return data;
+    }
+    catch (e:Dynamic)
+    {
+      trace('PsychModHandler: failed to convert stage "$stageId": $e');
+      return null;
+    }
+  }
+
+  /**
+   * Convert a Psych Engine character JSON file into a V-Slice `CharacterData`.
+   * Psych characters are always Sparrow atlas; `anim` becomes the V-Slice
+   * animation name and `name` becomes the atlas frame prefix.
+   * @return Converted CharacterData, or null when the file is missing/invalid.
+   */
+  public static function getCharacterData(charId:String):Null<CharacterData>
+  {
+    var path:Null<String> = getCharacterPath(charId);
+    if (path == null) return null;
+
+    var json:Null<Dynamic> = safeReadJson(path);
+    if (json == null) return null;
+
+    try
+    {
+      var data:CharacterData = {
+        version: '1.0.0',
+        name: charId,
+        renderType: CharacterRenderType.Sparrow,
+        assetPath: readStringField(json, 'image', ''),
+        scale: readFloatField(json, 'scale', 1.0),
+        healthIcon: null,
+        death: null,
+        offsets: null,
+        cameraOffsets: [0, 0],
+        isPixel: readBoolField(json, 'no_antialiasing', false),
+        danceEvery: 1.0,
+        singTime: readFloatField(json, 'sing_duration', 4.0),
+        animations: [],
+        startingAnimation: 'idle',
+        flipX: readBoolField(json, 'flip_x', false),
+        applyStageMatrix: false,
+        atlasSettings: null
+      };
+
+      var pos:Null<Array<Dynamic>> = readPosField(json, 'position');
+      if (pos != null) data.offsets = [pos[0], pos[1]];
+
+      var camPos:Null<Array<Dynamic>> = readPosField(json, 'camera_position');
+      if (camPos != null) data.cameraOffsets = [camPos[0], camPos[1]];
+
+      var anims:Null<Array<Dynamic>> = Reflect.field(json, 'animations');
+      if (anims != null)
+      {
+        for (a in anims)
+        {
+          var animName:String = readStringField(a, 'anim', '');
+          if (animName == '') continue;
+
+          var offsets:Null<Array<Dynamic>> = readPosField(a, 'offsets');
+          var anim:AnimationData = {
+            name: animName,
+            prefix: readStringField(a, 'name', animName),
+            offsets: offsets != null ? [offsets[0], offsets[1]] : [0, 0],
+            looped: readBoolField(a, 'loop', false),
+            frameRate: Std.int(readFloatField(a, 'fps', 24)),
+            animType: 'framelabel',
+            renderType: ''
+          };
+          data.animations.push(anim);
+        }
+      }
+
+      return data;
+    }
+    catch (e:Dynamic)
+    {
+      trace('PsychModHandler: failed to convert character "$charId": $e');
+      return null;
+    }
+  }
+
+  static function readStringField(obj:Dynamic, field:String, fallback:String):String
+  {
+    var v:Dynamic = Reflect.field(obj, field);
+    return v != null ? Std.string(v) : fallback;
+  }
+
+  static function readFloatField(obj:Dynamic, field:String, fallback:Float):Float
+  {
+    var v:Dynamic = Reflect.field(obj, field);
+    return v != null ? Std.parseFloat(Std.string(v)) : fallback;
+  }
+
+  static function readBoolField(obj:Dynamic, field:String, fallback:Bool):Bool
+  {
+    var v:Dynamic = Reflect.field(obj, field);
+    return v != null ? v == true : fallback;
+  }
+
+  static function readPosField(obj:Dynamic, field:String):Null<Array<Dynamic>>
+  {
+    var v:Dynamic = Reflect.field(obj, field);
+    if (v == null) return null;
+    var arr:Array<Dynamic> = cast v;
+    if (arr == null || arr.length < 2) return null;
+    return arr;
+  }
+
   public static function getSongScripts(songId:String):Array<String>
   {
     var scripts:Null<Array<String>> = songScripts.get(normalizeId(songId));
@@ -371,6 +607,52 @@ class PsychModHandler
   }
 
   // ------------------------------------------------------------------ internals
+
+  /**
+   * Parse a chart file into the Legacy shape the importer expects.
+   *
+   * Psych 0.6+/1.0 charts are FLAT: `song` is the display-name string and
+   * player/notes/bpm/speed/stage live at the JSON root. The FNF Legacy importer
+   * requires a nested `{ "song": { ... } }` object, so flat Psych charts are
+   * re-wrapped in memory before parsing. Legacy-wrapped charts parse directly.
+   * @return Parsed data, or null when the JSON matches neither format.
+   */
+  public static function parseChartRaw(raw:String, chartPath:String):Null<FNFLegacyData>
+  {
+    var legacy:Null<FNFLegacyData> = FNFLegacyImporter.parseLegacyDataRaw(raw, chartPath);
+    if (legacy != null && legacy.song != null) return legacy;
+
+    try
+    {
+      var json:Dynamic = haxe.Json.parse(raw);
+      if (json == null) return null;
+
+      var songField:Dynamic = Reflect.field(json, 'song');
+      // Flat Psych chart: "song" is the song-name string, notes live at root.
+      if (!Std.isOfType(songField, String) || Reflect.field(json, 'notes') == null) return null;
+
+      var wrapped:Dynamic = {
+        song: {
+          song: songField,
+          player1: Reflect.field(json, 'player1') ?? 'bf',
+          player2: Reflect.field(json, 'player2') ?? 'dad',
+          bpm: Reflect.field(json, 'bpm') ?? Constants.DEFAULT_BPM,
+          speed: Reflect.field(json, 'speed') ?? 1.0,
+          stageDefault: Reflect.field(json, 'stage'),
+          gfVersion: Reflect.field(json, 'gfVersion'),
+          needsVoices: Reflect.field(json, 'needsVoices'),
+          notes: Reflect.field(json, 'notes'),
+          events: Reflect.field(json, 'events')
+        }
+      };
+      return FNFLegacyImporter.parseLegacyDataRaw(haxe.Json.stringify(wrapped), chartPath);
+    }
+    catch (e:Dynamic)
+    {
+      trace('PsychModHandler: failed to re-wrap flat Psych chart "$chartPath": $e');
+      return null;
+    }
+  }
 
   static function looksLikePsychMod(modPath:String):Bool
   {
@@ -446,6 +728,16 @@ class PsychModHandler
       if (!meta.songs.contains(songId)) meta.songs.push(songId);
       if (!chartDirs.exists(songId)) chartDirs.set(songId, chartPath);
       registerSong(songId, modPath);
+
+      var dataScripts:Array<String> = songScripts.exists(songId) ? songScripts.get(songId) : [];
+      for (file in safeReadDir(chartPath))
+      {
+        var lc:String = file.toLowerCase();
+        if (!lc.endsWith('.lua') && !lc.endsWith('.hx')) continue;
+        var scriptPath:String = '$chartPath/$file';
+        if (!dataScripts.contains(scriptPath)) dataScripts.push(scriptPath);
+      }
+      if (dataScripts.length > 0) songScripts.set(songId, dataScripts);
     }
 
     // Characters: characters/*.json
@@ -466,6 +758,13 @@ class PsychModHandler
       if (stageId == '') continue;
       if (!stageFiles.exists(stageId)) stageFiles.set(stageId, '$modPath/stages/$file');
       if (!meta.stages.contains(stageId)) meta.stages.push(stageId);
+    }
+
+    // Custom events: custom_events/*.lua (run globally in Psych)
+    for (file in safeReadDir('$modPath/custom_events'))
+    {
+      var lc:String = file.toLowerCase();
+      if (lc.endsWith('.lua') || lc.endsWith('.hx')) meta.scripts.push('$modPath/custom_events/$file');
     }
 
     // Global scripts: scripts/*.lua|*.hx

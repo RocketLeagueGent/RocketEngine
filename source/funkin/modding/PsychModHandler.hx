@@ -484,6 +484,13 @@ class PsychModHandler
       var gfCam:Null<Array<Dynamic>> = readPosField(json, 'camera_girlfriend');
       if (gfCam != null) data.characters.gf.cameraOffsets = [gfCam[0], gfCam[1]];
 
+      for (charData in [data.characters.bf, data.characters.dad, data.characters.gf])
+      {
+        if (charData.scroll == null) charData.scroll = [1, 1];
+        if (charData.alpha == null) charData.alpha = 1.0;
+        if (charData.angle == null) charData.angle = 0.0;
+      }
+
       return data;
     }
     catch (e:Dynamic)

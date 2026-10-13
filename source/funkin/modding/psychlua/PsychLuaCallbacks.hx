@@ -873,11 +873,17 @@ class PsychLuaCallbacks
     }
   }
 
-  /** CoolUtil.colorFromString equivalent: named colors + 0x/RRGGBB hex. */
+  /** CoolUtil.colorFromString equivalent: named colors + 0x/RRGGBB hex (bare hex allowed). */
   public static function parseColor(color:String):FlxColor
   {
     if (color == null || color.length < 1) return FlxColor.WHITE;
-    var parsed:Null<FlxColor> = FlxColor.fromString(color);
+    var trimmed:String = StringTools.trim(color);
+    var parsed:Null<FlxColor> = FlxColor.fromString(trimmed);
+    if (parsed == null && ~/^([0-9a-fA-F]{2}){3,4}$/.match(trimmed))
+    {
+      // FlxColor.fromString requires an 0x/# prefix; Psych mods pass bare RRGGBB(A) hex.
+      parsed = FlxColor.fromString('0x' + trimmed);
+    }
     if (parsed == null)
     {
       trace('[PsychLua] Invalid color string: $color');

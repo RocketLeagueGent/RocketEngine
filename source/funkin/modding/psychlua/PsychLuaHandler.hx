@@ -275,6 +275,8 @@ class PsychLuaHandler
         return Conductor.instance.currentStep;
       case 'songName':
         return instance?.currentSong?.id ?? '';
+      case 'defaultCamZoom':
+        return instance != null ? instance.currentCameraZoom : 1.0;
       default:
         return NOT_SPECIAL;
     }
@@ -321,6 +323,9 @@ class PsychLuaHandler
         return true;
       case 'zoomCamera':
         Preferences.zoomCamera = value;
+        return true;
+      case 'defaultCamZoom':
+        if (instance != null) instance.currentCameraZoom = value;
         return true;
       case 'songPosition' | 'bpm' | 'curBeat' | 'curStep' | 'songName':
         trace('[PsychLua] setProperty: "$name" is read-only.');

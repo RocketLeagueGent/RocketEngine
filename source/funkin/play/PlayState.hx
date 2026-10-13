@@ -1490,6 +1490,7 @@ class PlayState extends MusicBeatSubState
             var eventHandler:Null<SongEvent> = SongEventRegistry.getEvent(event.eventKind);
             if (eventHandler == null || !eventHandler.processOldEvents)
             {
+              trace('PlayState: SKIPPED stale event "${event.eventKind}" at ${event.time} (age ${eventAge}ms).');
               event.activated = true;
               continue;
             }
@@ -2403,6 +2404,7 @@ class PlayState extends MusicBeatSubState
 
     songEvents = builtEventData;
     SongEventRegistry.resetEvents(songEvents);
+    trace('PlayState: loaded ${songEvents.length} song event(s).');
 
     // Reset the notes on each strumline.
     var playerNoteData:Array<SongNoteData> = [];

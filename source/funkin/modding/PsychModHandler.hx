@@ -397,6 +397,8 @@ class PsychModHandler
       trace('PsychModHandler: failed to parse events.json for "$songId": $e');
     }
 
+    if (result.length > 0) trace('PsychModHandler: merged ${result.length} event(s) from events.json for "$songId".');
+
     return result;
   }
 

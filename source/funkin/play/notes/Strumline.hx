@@ -92,11 +92,11 @@ class Strumline extends FlxSpriteGroup
   public var scrollSpeed:Float = 1.0;
 
   /**
-   * Reset the scroll speed to the current chart's scroll speed.
+   * Reset the scroll speed to the song's effective scroll speed (gameplay modifiers applied).
    */
   public function resetScrollSpeed(?newScrollSpeed:Float):Void
   {
-    scrollSpeed = newScrollSpeed ?? PlayState.instance?.currentChart?.scrollSpeed ?? 1.0;
+    scrollSpeed = newScrollSpeed ?? PlayState.instance?.effectiveScrollSpeed ?? 1.0;
   }
 
   var _conductorInUse:Null<Conductor>;

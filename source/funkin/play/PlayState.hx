@@ -32,6 +32,7 @@ import funkin.data.song.SongRegistry;
 import funkin.data.stage.StageRegistry;
 import funkin.graphics.FunkinCamera;
 import funkin.graphics.FunkinSprite;
+import funkin.GameplayModifiers;
 import funkin.Highscore.Tallies;
 import funkin.input.PreciseInputManager;
 import funkin.modding.events.ScriptEvent;
@@ -689,6 +690,16 @@ class PlayState extends MusicBeatSubState
   }
 
   /**
+   * The scroll speed strumlines should use, with the gameplay scroll modifiers applied.
+   */
+  public var effectiveScrollSpeed(get, never):Float;
+
+  function get_effectiveScrollSpeed():Float
+  {
+    return GameplayModifiers.effectiveScrollSpeed(currentChart?.scrollSpeed ?? 1.0);
+  }
+
+  /**
    * The internal ID of the currently active Stage.
    * Used to retrieve the data required to build the `currentStage`.
    */
@@ -758,12 +769,12 @@ class PlayState extends MusicBeatSubState
     previousDifficulty = currentDifficulty;
     if (params.targetVariation != null) currentVariation = params.targetVariation;
     if (params.targetInstrumental != null) currentInstrumental = params.targetInstrumental;
-    isPracticeMode = params.practiceMode ?? false;
-    isBotPlayMode = params.botPlayMode ?? false;
+    isPracticeMode = params.practiceMode ?? GameplayModifiers.practice;
+    isBotPlayMode = params.botPlayMode ?? GameplayModifiers.botplay;
     isPlaytestResults = params.playtestResults ?? false;
     isMinimalMode = params.minimalMode ?? false;
     startTimestamp = params.startTimestamp ?? 0.0;
-    playbackRate = params.playbackRate ?? 1.0;
+    playbackRate = params.playbackRate ?? GameplayModifiers.playbackRate;
     overrideMusic = params.overrideMusic ?? false;
     previousCameraFollowPoint = params.cameraFollowPoint;
     mirrorSongData = params.mirrored ?? false;
@@ -802,8 +813,9 @@ class PlayState extends MusicBeatSubState
     noteStyle = nulNoteStyle;
 
     // Strumlines
-    playerStrumline = new Strumline(noteStyle, !isBotPlayMode, currentChart?.scrollSpeed);
-    opponentStrumline = new Strumline(noteStyle, false, currentChart?.scrollSpeed);
+    final startingScrollSpeed:Float = GameplayModifiers.effectiveScrollSpeed(currentChart?.scrollSpeed ?? 1.0);
+    playerStrumline = new Strumline(noteStyle, !isBotPlayMode, startingScrollSpeed);
+    opponentStrumline = new Strumline(noteStyle, false, startingScrollSpeed);
 
     // Healthbar
     healthBarBG = FunkinSprite.create(0, 0, 'healthBar');
@@ -3082,6 +3094,8 @@ class PlayState extends MusicBeatSubState
 
     applyScore(Scoring.getMissScore(), 'miss', healthChange, true);
 
+    if (GameplayModifiers.instakill) health = Constants.HEALTH_MIN;
+
     if (playSound)
     {
       var tempVocals:Bool = currentStage != null && currentStage.getBoyfriend()?.tempVocals;
@@ -3110,7 +3124,7 @@ class PlayState extends MusicBeatSubState
     // Calling event.cancelEvent() skips animations and penalties. Neat!
     if (event.eventCanceled) return;
 
-    health += event.healthChange;
+    health += event.healthChange * GameplayModifiers.healthLoss;
     songScore += event.scoreChange;
 
     if (!isPracticeMode)
@@ -3240,7 +3254,7 @@ class PlayState extends MusicBeatSubState
       default:
         // Nothing!
     }
-    health += healthChange;
+    health += healthChange > 0 ? healthChange * GameplayModifiers.healthGain : healthChange * GameplayModifiers.healthLoss;
     if (isComboBreak)
     {
       // Break the combo, but don't increment tallies.misses.

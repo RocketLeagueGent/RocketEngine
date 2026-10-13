@@ -14,6 +14,7 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxAxes;
 import funkin.Conductor;
+import funkin.GameplayModifiers;
 import funkin.Highscore;
 import funkin.Paths;
 import funkin.Preferences;
@@ -57,6 +58,7 @@ class PsychLuaCallbacks
     registerTweens(script, lua);
     registerTimers(script, lua);
     registerSounds(script, lua);
+    registerGameplaySettings(script, lua);
   }
 
   // ==========================================================================
@@ -733,6 +735,63 @@ class PsychLuaCallbacks
     {
       PsychLuaHandler.stopTaggedSound(tag);
     });
+  }
+
+  // ==========================================================================
+  // Gameplay settings (Psych ClientPrefs.gameplaySettings)
+  // ==========================================================================
+
+  static function registerGameplaySettings(script:LuaScript, lua:State):Void
+  {
+    Lua_helper.add_callback(lua, 'getGameplaySetting', function(name:String, ?defaultValue:Dynamic = false):Dynamic
+    {
+      final value:Dynamic = readGameplaySetting(name);
+      return value != null ? value : defaultValue;
+    });
+
+    Lua_helper.add_callback(lua, 'setGameplaySetting', function(name:String, value:Dynamic):Void
+    {
+      writeGameplaySetting(name, value);
+    });
+  }
+
+  /**
+   * Map a Psych `gameplaySettings` key onto `GameplayModifiers`.
+   * Returns `null` for unknown keys so callers can fall back to their default.
+   */
+  static function readGameplaySetting(name:String):Dynamic
+  {
+    if (name == null) return null;
+    return switch (name)
+    {
+      case 'scrollspeed': GameplayModifiers.scrollSpeed;
+      case 'scrolltype': GameplayModifiers.scrollType;
+      case 'songspeed': GameplayModifiers.playbackRate;
+      case 'healthgain': GameplayModifiers.healthGain;
+      case 'healthloss': GameplayModifiers.healthLoss;
+      case 'instakill': GameplayModifiers.instakill;
+      case 'practice': GameplayModifiers.practice;
+      case 'botplay': GameplayModifiers.botplay;
+      case 'opponentplay': false; // Psych defines this but never reads it.
+      default: null;
+    }
+  }
+
+  static function writeGameplaySetting(name:String, value:Dynamic):Void
+  {
+    if (name == null) return;
+    switch (name)
+    {
+      case 'scrollspeed': GameplayModifiers.scrollSpeed = value;
+      case 'scrolltype': GameplayModifiers.scrollType = value;
+      case 'songspeed': GameplayModifiers.playbackRate = value;
+      case 'healthgain': GameplayModifiers.healthGain = value;
+      case 'healthloss': GameplayModifiers.healthLoss = value;
+      case 'instakill': GameplayModifiers.instakill = value == true;
+      case 'practice': GameplayModifiers.practice = value == true;
+      case 'botplay': GameplayModifiers.botplay = value == true;
+      default: // Unknown key ignored.
+    }
   }
 
   // ==========================================================================

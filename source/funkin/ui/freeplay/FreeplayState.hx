@@ -14,6 +14,7 @@ import flixel.util.FlxColor;
 import openfl.filters.ShaderFilter;
 import flixel.util.FlxTimer;
 import funkin.audio.FunkinSound;
+import funkin.GameplayModifiers;
 import funkin.data.freeplay.player.PlayerRegistry;
 import funkin.ui.freeplay.dj.BaseFreeplayDJ;
 import funkin.ui.freeplay.dj.AnimateAtlasFreeplayDJ;
@@ -1833,6 +1834,22 @@ class FreeplayState extends MusicBeatSubState
         openSubState(board);
       }
     }
+
+    // Open the gameplay modifiers menu (Psych-style gameplay changers).
+    if (FlxG.keys.justPressed.M && subState == null && uiStateMachine.canInteract())
+    {
+      final prevPersistent:Bool = persistentUpdate;
+      persistentUpdate = false;
+
+      final modifiers:GameplayModifiersSubState = new GameplayModifiersSubState();
+      // Same camera trick as the leaderboard: freeplay UI lives on funnyCam.
+      modifiers.cameras = [funnyCam];
+      modifiers.closeCallback = function()
+      {
+        persistentUpdate = prevPersistent;
+      };
+      openSubState(modifiers);
+    }
   }
 
   function handleDirectionalInput(elapsed:Float):Void
@@ -2855,18 +2872,17 @@ class FreeplayState extends MusicBeatSubState
           targetDifficulty: currentDifficulty,
           targetVariation: currentVariation,
           targetInstrumental: targetInstId,
-          practiceMode: false,
+          practiceMode: GameplayModifiers.practice,
           minimalMode: false,
 
           #if FEATURE_DEBUG_FUNCTIONS
-          botPlayMode: FlxG.keys.pressed.SHIFT, mirrored: FlxG.keys.pressed.CONTROL,
+          botPlayMode: GameplayModifiers.botplay || FlxG.keys.pressed.SHIFT, mirrored: FlxG.keys.pressed.CONTROL,
           #else
-          botPlayMode: false,
+          botPlayMode: GameplayModifiers.botplay,
           #end
+          playbackRate: GameplayModifiers.playbackRate,
           // TODO: Make these an option! It's currently only accessible via chart editor.
           // startTimestamp: 0.0,
-          // playbackRate: 0.5,
-          // botPlayMode: true,
         }, true);
       });
     });

@@ -141,6 +141,14 @@ class Save implements ConsoleClass
         globalOffset: 0,
         audioVisualOffset: 0,
         unlockedFramerate: false,
+        gameplayScrollSpeed: 1,
+        gameplayScrollType: 'multiplicative',
+        gameplayPlaybackRate: 1,
+        gameplayHealthGain: 1,
+        gameplayHealthLoss: 1,
+        gameplayInstakill: false,
+        gameplayPractice: false,
+        gameplayBotplay: false,
         screenshot: {
           shouldHideMouse: true,
           fancyPreview: true,
@@ -1278,6 +1286,53 @@ typedef SaveDataOptions =
    */
   var unlockedFramerate:Bool;
 
+  /**
+   * Psych gameplay modifier: note scroll speed (multiplier, or absolute speed when constant).
+   * @default `1`
+   */
+  var gameplayScrollSpeed:Float;
+
+  /**
+   * Psych gameplay modifier: how `gameplayScrollSpeed` applies ('multiplicative' or 'constant').
+   * @default `multiplicative`
+   */
+  var gameplayScrollType:String;
+
+  /**
+   * Psych gameplay modifier: song playback rate (pitch + tempo).
+   * @default `1`
+   */
+  var gameplayPlaybackRate:Float;
+
+  /**
+   * Psych gameplay modifier: multiplier applied to health gained from hitting notes.
+   * @default `1`
+   */
+  var gameplayHealthGain:Float;
+
+  /**
+   * Psych gameplay modifier: multiplier applied to health lost from misses.
+   * @default `1`
+   */
+  var gameplayHealthLoss:Float;
+
+  /**
+   * Psych gameplay modifier: die instantly when a note is missed.
+   * @default `false`
+   */
+  var gameplayInstakill:Bool;
+
+  /**
+   * Psych gameplay modifier: practice mode (no death, scores not saved).
+   * @default `false`
+   */
+  var gameplayPractice:Bool;
+
+  /**
+   * Psych gameplay modifier: botplay (CPU auto-hits player notes, scores not saved).
+   * @default `false`
+   */
+  var gameplayBotplay:Bool;
 
   /**
    * Screenshot options

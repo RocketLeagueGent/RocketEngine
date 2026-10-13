@@ -166,14 +166,15 @@ class PsychLuaHandler
   }
   #end
 
+  #if cpp
   /**
    * Push live engine references into a script's globals.
    * Called from LuaScript's constructor before the file body runs (Psych parity:
    * FunkinLua sets these before dostring), and again after a hot-reload.
+   * Cpp-only: the `LuaScript` type itself only exists on C++ targets.
    */
   public static function refreshDynamicGlobals(script:LuaScript):Void
   {
-    #if cpp
     var instance:Null<PlayState> = PlayState.instance;
     var stage = instance != null ? instance.currentStage : null;
 
@@ -187,8 +188,8 @@ class PsychLuaHandler
     script.setGlobal('iconP2', instance != null ? instance.iconP2 : null);
     script.setGlobal('healthBar', instance != null ? instance.healthBar : null);
     script.setGlobal('songName', instance?.currentSong?.id ?? '');
-    #end
   }
+  #end
 
   /**
    * Resolve an object-root special name (`boyfriend`, `dad`, `gf`, `game`, cameras, ...).

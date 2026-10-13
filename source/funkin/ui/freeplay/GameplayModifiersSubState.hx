@@ -13,34 +13,45 @@ typedef ModifierOption =
 {
   var name:String;
   var kind:String;
-  var min:Float;
-  var max:Float;
   var step:Float;
   var decimals:Int;
   var suffix:String;
   var values:Array<String>;
+  var desc:String;
   var read:() -> Dynamic;
   var write:(Dynamic) -> Void;
 }
 
 /**
  * Gameplay modifiers menu (Psych 1.0.4 `GameplayChangersSubstate` parity),
- * opened from Freeplay with M.
+ * opened from Freeplay with CTRL.
  *
  * Keys:
  * - UP/DOWN: select an option
- * - LEFT/RIGHT: adjust the selected option (ENTER/SPACE toggles booleans, cycles enums)
- * - ESC: close (every change saves immediately)
+ * - LEFT/RIGHT: adjust the selected option (hold to repeat; ENTER/SPACE toggles booleans, cycles enums)
+ * - R: reset every modifier to the defaults
+ * - CTRL or ESC: close (every change saves immediately)
  */
 class GameplayModifiersSubState extends FlxSubState
 {
+  static final ROW_Y_START:Int = 118;
+  static final ROW_HEIGHT:Int = 46;
+  static final INPUT_LOCKOUT:Float = 0.25;
+  static final HOLD_DELAY:Float = 0.4;
+  static final HOLD_INTERVAL:Float = 0.05;
+  static final HINT_TEXT:String = 'UP/DOWN: select   LEFT/RIGHT: hold to adjust   R: reset   CTRL/ESC: close';
+  static final RESET_TEXT:String = 'All modifiers reset to defaults.';
+
   var options:Array<ModifierOption> = [];
   var rows:Array<FlxText> = [];
+  var descText:FlxText;
+  var hintText:FlxText;
   var curSelected:Int = 0;
   var closing:Bool = false;
-
-  static final ROW_Y_START:Int = 130;
-  static final ROW_HEIGHT:Int = 52;
+  var inputLockout:Float = INPUT_LOCKOUT;
+  var holdDir:Int = 0;
+  var holdTimer:Float = 0;
+  var resetFlash:Float = 0;
 
   public function new()
   {
@@ -52,20 +63,23 @@ class GameplayModifiersSubState extends FlxSubState
   {
     super.create();
 
-    final title:FlxText = new FlxText(0, 40, FlxG.width, 'GAMEPLAY MODIFIERS');
+    final title:FlxText = new FlxText(0, 36, FlxG.width, 'GAMEPLAY MODIFIERS');
     title.setFormat(Paths.font(), 40, FlxColor.WHITE, CENTER);
     add(title);
 
     for (i in 0...options.length)
     {
       final row:FlxText = new FlxText(140, ROW_Y_START + i * ROW_HEIGHT, FlxG.width - 280, '');
-      row.setFormat(Paths.font(), 32, FlxColor.WHITE, LEFT);
+      row.setFormat(Paths.font(), 30, FlxColor.WHITE, LEFT);
       add(row);
       rows.push(row);
     }
 
-    final hintText:FlxText = new FlxText(0, FlxG.height - 56, FlxG.width,
-      'UP/DOWN: select   LEFT/RIGHT: adjust   ESC: close');
+    descText = new FlxText(0, FlxG.height - 96, FlxG.width, '');
+    descText.setFormat(Paths.font(), 22, 0xCCCCCC, CENTER);
+    add(descText);
+
+    hintText = new FlxText(0, FlxG.height - 56, FlxG.width, HINT_TEXT);
     hintText.setFormat(Paths.font(), 22, 0xAAAAAA, CENTER);
     add(hintText);
 
@@ -77,9 +91,26 @@ class GameplayModifiersSubState extends FlxSubState
     super.update(elapsed);
     if (closing) return;
 
-    if (FlxG.keys.justPressed.ESCAPE)
+    if (inputLockout > 0) inputLockout -= elapsed;
+
+    if (resetFlash > 0)
+    {
+      resetFlash -= elapsed;
+      if (resetFlash <= 0) hintText.text = HINT_TEXT;
+    }
+
+    if (FlxG.keys.justPressed.ESCAPE || (inputLockout <= 0 && FlxG.keys.justPressed.CONTROL))
     {
       close();
+      return;
+    }
+
+    if (FlxG.keys.justPressed.R)
+    {
+      GameplayModifiers.resetToDefaults();
+      resetFlash = 1.5;
+      hintText.text = RESET_TEXT;
+      refreshRows();
       return;
     }
 
@@ -94,13 +125,42 @@ class GameplayModifiersSubState extends FlxSubState
       refreshRows();
     }
 
+    var dir:Int = 0;
+    var isRepeat:Bool = false;
     if (FlxG.keys.justPressed.LEFT)
     {
-      adjust(-1);
+      dir = -1;
+      holdDir = -1;
+      holdTimer = 0;
     }
     else if (FlxG.keys.justPressed.RIGHT)
     {
-      adjust(1);
+      dir = 1;
+      holdDir = 1;
+      holdTimer = 0;
+    }
+    else if (holdDir != 0)
+    {
+      final held:Bool = holdDir < 0 ? FlxG.keys.pressed.LEFT : FlxG.keys.pressed.RIGHT;
+      if (!held)
+      {
+        holdDir = 0;
+      }
+      else
+      {
+        holdTimer += elapsed;
+        if (holdTimer >= HOLD_DELAY)
+        {
+          holdTimer -= HOLD_INTERVAL;
+          dir = holdDir;
+          isRepeat = true;
+        }
+      }
+    }
+
+    if (dir != 0)
+    {
+      adjust(dir, isRepeat);
     }
     else if (FlxG.keys.justPressed.ENTER || FlxG.keys.justPressed.SPACE)
     {
@@ -125,22 +185,18 @@ class GameplayModifiersSubState extends FlxSubState
     super.close();
   }
 
-  function adjust(dir:Int):Void
+  function adjust(dir:Int, isRepeat:Bool):Void
   {
     final opt:ModifierOption = options[curSelected];
     switch (opt.kind)
     {
       case 'bool':
-        opt.write(opt.read() != true);
+        if (!isRepeat) opt.write(opt.read() != true);
       case 'enum':
-        cycleEnum(opt, dir);
+        if (!isRepeat) cycleEnum(opt, dir);
       default:
         final cur:Float = opt.read();
-        var next:Float = Math.round((cur + dir * opt.step) / opt.step) * opt.step;
-        final max:Float = (opt.name == 'Scroll Speed') ? GameplayModifiers.maxScrollSpeed() : opt.max;
-        if (next < opt.min) next = opt.min;
-        if (next > max) next = max;
-        opt.write(next);
+        opt.write(cur + dir * opt.step);
     }
     refreshRows();
   }
@@ -164,6 +220,7 @@ class GameplayModifiersSubState extends FlxSubState
       row.text = (selected ? '> ' : '  ') + opt.name + ': ' + displayValue(opt);
       row.color = selected ? 0xFFFFD700 : 0xFFAAAAAA;
     }
+    descText.text = options[curSelected].desc;
   }
 
   function displayValue(opt:ModifierOption):String
@@ -208,30 +265,25 @@ class GameplayModifiersSubState extends FlxSubState
       {
         name: 'Scroll Type',
         kind: 'enum',
-        min: 0,
-        max: 0,
         step: 0,
         decimals: 0,
         suffix: '',
         values: ['multiplicative', 'constant'],
+        desc: 'Multiplicative scales the chart speed; Constant overrides it outright.',
         read: () -> GameplayModifiers.scrollType,
         write: (value:Dynamic) ->
         {
           GameplayModifiers.scrollType = value;
-          // Keep the scroll speed valid when the allowed maximum changes.
-          if (GameplayModifiers.scrollSpeed > GameplayModifiers.maxScrollSpeed())
-            GameplayModifiers.scrollSpeed = GameplayModifiers.maxScrollSpeed();
         },
       },
       {
         name: 'Scroll Speed',
         kind: 'float',
-        min: GameplayModifiers.MIN_SCROLL_SPEED,
-        max: GameplayModifiers.MAX_SCROLL_SPEED_MULT,
         step: 0.05,
         decimals: 2,
         suffix: 'X',
         values: [],
+        desc: 'Note scroll speed. 1X = chart default (or an absolute speed when Scroll Type is Constant).',
         read: () -> GameplayModifiers.scrollSpeed,
         write: (value:Dynamic) ->
         {
@@ -241,12 +293,11 @@ class GameplayModifiersSubState extends FlxSubState
       {
         name: 'Playback Rate',
         kind: 'float',
-        min: GameplayModifiers.MIN_PLAYBACK_RATE,
-        max: GameplayModifiers.MAX_PLAYBACK_RATE,
         step: 0.05,
         decimals: 2,
         suffix: 'X',
         values: [],
+        desc: 'Song speed and pitch. 1X = normal.',
         read: () -> GameplayModifiers.playbackRate,
         write: (value:Dynamic) ->
         {
@@ -254,14 +305,13 @@ class GameplayModifiersSubState extends FlxSubState
         },
       },
       {
-        name: 'Health Gain Multiplier',
+        name: 'Health Gain',
         kind: 'float',
-        min: GameplayModifiers.MIN_HEALTH_GAIN,
-        max: GameplayModifiers.MAX_HEALTH_GAIN,
         step: 0.1,
         decimals: 1,
         suffix: 'X',
         values: [],
+        desc: 'Health recovered per hit note. 1X = normal, 0 = no healing.',
         read: () -> GameplayModifiers.healthGain,
         write: (value:Dynamic) ->
         {
@@ -269,14 +319,13 @@ class GameplayModifiersSubState extends FlxSubState
         },
       },
       {
-        name: 'Health Loss Multiplier',
+        name: 'Health Loss',
         kind: 'float',
-        min: GameplayModifiers.MIN_HEALTH_LOSS,
-        max: GameplayModifiers.MAX_HEALTH_LOSS,
         step: 0.1,
         decimals: 1,
         suffix: 'X',
         values: [],
+        desc: 'Health lost on misses and dropped holds. 1X = normal, 0 = no penalty.',
         read: () -> GameplayModifiers.healthLoss,
         write: (value:Dynamic) ->
         {
@@ -286,12 +335,11 @@ class GameplayModifiersSubState extends FlxSubState
       {
         name: 'Instakill on Miss',
         kind: 'bool',
-        min: 0,
-        max: 0,
         step: 0,
         decimals: 0,
         suffix: '',
         values: [],
+        desc: 'Missing a note ends the run instantly. Practice Mode prevents death.',
         read: () -> GameplayModifiers.instakill,
         write: (value:Dynamic) ->
         {
@@ -301,12 +349,11 @@ class GameplayModifiersSubState extends FlxSubState
       {
         name: 'Practice Mode',
         kind: 'bool',
-        min: 0,
-        max: 0,
         step: 0,
         decimals: 0,
         suffix: '',
         values: [],
+        desc: 'You cannot die. Scores are not saved.',
         read: () -> GameplayModifiers.practice,
         write: (value:Dynamic) ->
         {
@@ -316,12 +363,11 @@ class GameplayModifiersSubState extends FlxSubState
       {
         name: 'Botplay',
         kind: 'bool',
-        min: 0,
-        max: 0,
         step: 0,
         decimals: 0,
         suffix: '',
         values: [],
+        desc: 'The CPU plays for you. Scores are not saved.',
         read: () -> GameplayModifiers.botplay,
         write: (value:Dynamic) ->
         {

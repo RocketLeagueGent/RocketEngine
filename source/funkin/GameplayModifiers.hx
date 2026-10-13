@@ -14,49 +14,15 @@ import funkin.save.Save;
 class GameplayModifiers
 {
   /**
-   * Minimum note scroll speed allowed (Psych: `minValue` of scrollspeed).
+   * Floor for the scroll speed modifier. Notes must keep moving, otherwise they can never
+   * reach the strumline (the strumline scroll math divides by the scroll speed).
    */
-  public static final MIN_SCROLL_SPEED:Float = 0.35;
+  public static final MIN_SCROLL_SPEED:Float = 0.05;
 
   /**
-   * Maximum scroll speed when the scroll type is `multiplicative`.
+   * Floor for the playback rate modifier. A rate of zero would freeze the audio pipeline.
    */
-  public static final MAX_SCROLL_SPEED_MULT:Float = 3.0;
-
-  /**
-   * Maximum scroll speed when the scroll type is `constant`.
-   */
-  public static final MAX_SCROLL_SPEED_CONSTANT:Float = 6.0;
-
-  /**
-   * Minimum song playback rate (Psych: `minValue` of songspeed).
-   */
-  public static final MIN_PLAYBACK_RATE:Float = 0.5;
-
-  /**
-   * Maximum song playback rate.
-   */
-  public static final MAX_PLAYBACK_RATE:Float = 3.0;
-
-  /**
-   * Minimum health gain multiplier (Psych: `minValue` of healthgain).
-   */
-  public static final MIN_HEALTH_GAIN:Float = 0.0;
-
-  /**
-   * Maximum health gain multiplier.
-   */
-  public static final MAX_HEALTH_GAIN:Float = 5.0;
-
-  /**
-   * Minimum health loss multiplier (Psych: `minValue` of healthloss).
-   */
-  public static final MIN_HEALTH_LOSS:Float = 0.5;
-
-  /**
-   * Maximum health loss multiplier.
-   */
-  public static final MAX_HEALTH_LOSS:Float = 5.0;
+  public static final MIN_PLAYBACK_RATE:Float = 0.05;
 
   /**
    * How the scroll speed modifier applies to the chart's scroll speed.
@@ -93,7 +59,7 @@ class GameplayModifiers
 
   static function set_scrollSpeed(value:Float):Float
   {
-    value = clamp(value, MIN_SCROLL_SPEED, maxScrollSpeed());
+    if (value < MIN_SCROLL_SPEED) value = MIN_SCROLL_SPEED;
     var save:Save = Save.instance;
     save.options.gameplayScrollSpeed = value;
     Save.system.flush();
@@ -113,7 +79,7 @@ class GameplayModifiers
 
   static function set_playbackRate(value:Float):Float
   {
-    value = clamp(value, MIN_PLAYBACK_RATE, MAX_PLAYBACK_RATE);
+    if (value < MIN_PLAYBACK_RATE) value = MIN_PLAYBACK_RATE;
     var save:Save = Save.instance;
     save.options.gameplayPlaybackRate = value;
     Save.system.flush();
@@ -133,7 +99,6 @@ class GameplayModifiers
 
   static function set_healthGain(value:Float):Float
   {
-    value = clamp(value, MIN_HEALTH_GAIN, MAX_HEALTH_GAIN);
     var save:Save = Save.instance;
     save.options.gameplayHealthGain = value;
     Save.system.flush();
@@ -153,7 +118,6 @@ class GameplayModifiers
 
   static function set_healthLoss(value:Float):Float
   {
-    value = clamp(value, MIN_HEALTH_LOSS, MAX_HEALTH_LOSS);
     var save:Save = Save.instance;
     save.options.gameplayHealthLoss = value;
     Save.system.flush();
@@ -218,14 +182,6 @@ class GameplayModifiers
   }
 
   /**
-   * The scroll speed allowed by the current scroll type (3x multiplicative, 6 absolute).
-   */
-  public static function maxScrollSpeed():Float
-  {
-    return scrollType == 'constant' ? MAX_SCROLL_SPEED_CONSTANT : MAX_SCROLL_SPEED_MULT;
-  }
-
-  /**
    * Resolve the scroll speed strumlines should use, honoring the scroll type.
    * Psych: `songSpeed = chart.speed * scrollspeed`, or `songSpeed = scrollspeed` when constant.
    */
@@ -235,10 +191,18 @@ class GameplayModifiers
     return chartScrollSpeed * scrollSpeed;
   }
 
-  static function clamp(value:Float, min:Float, max:Float):Float
+  /**
+   * Reset every modifier to the Psych 1.0.4 defaults.
+   */
+  public static function resetToDefaults():Void
   {
-    if (value < min) return min;
-    if (value > max) return max;
-    return value;
+    scrollType = 'multiplicative';
+    scrollSpeed = 1.0;
+    playbackRate = 1.0;
+    healthGain = 1.0;
+    healthLoss = 1.0;
+    instakill = false;
+    practice = false;
+    botplay = false;
   }
 }

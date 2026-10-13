@@ -544,6 +544,9 @@ class PlayState extends MusicBeatSubState
    */
   var scoreText:FlxBitmapText;
 
+  var botplayTxt:Null<FlxText> = null;
+  var botplaySine:Float = 0;
+
   /**
    * The Psych-style song time text.
    * Text only: no background image and no progress bar, just the time left ("3:12" -> "0:00").
@@ -1067,6 +1070,12 @@ class PlayState extends MusicBeatSubState
     updateHealthBar();
     updateScoreText();
     updateTimeText();
+
+    if (botplayTxt != null && botplayTxt.visible)
+    {
+      botplaySine += 180 * elapsed;
+      botplayTxt.alpha = 1 - Math.sin((Math.PI * botplaySine) / 180);
+    }
 
     // Handle restarting the song when needed (player death or pressing Retry)
     if (needsReset)
@@ -1980,6 +1989,16 @@ class PlayState extends MusicBeatSubState
     healthBarBG.cameras = [camHUD];
     scoreText.cameras = [camHUD];
 
+    // Psych-style botplay overlay: pulsing "BOTPLAY" text near the health bar.
+    botplayTxt = new FlxText(0, isDownscroll ? healthBarBG.y + healthBarBG.height + 8 : healthBarBG.y - 44, FlxG.width, 'BOTPLAY', 32);
+    botplayTxt.setFormat(Paths.font(), 32, FlxColor.WHITE, CENTER, OUTLINE, FlxColor.BLACK);
+    botplayTxt.borderSize = 1.25;
+    botplayTxt.scrollFactor.set();
+    botplayTxt.visible = isBotPlayMode;
+    botplayTxt.zIndex = 803;
+    add(botplayTxt);
+    botplayTxt.cameras = [camHUD];
+
     // Create subtitles if they are enabled.
     if (Preferences.subtitles)
     {
@@ -2627,16 +2646,9 @@ class PlayState extends MusicBeatSubState
   function updateScoreText():Void
   {
     // TODO: Add functionality for modules to update the score text.
-    if (isBotPlayMode)
-    {
-      scoreText.text = 'Bot Play Enabled';
-    }
-    else
-    {
-      final SHOW_DECIMALS:Bool = false;
-      final COMMA_SEPARATED:Bool = true;
-      scoreText.text = 'Score: ${FlxStringUtil.formatMoney(songScore, SHOW_DECIMALS, COMMA_SEPARATED)}';
-    }
+    final SHOW_DECIMALS:Bool = false;
+    final COMMA_SEPARATED:Bool = true;
+    scoreText.text = 'Score: ${FlxStringUtil.formatMoney(songScore, SHOW_DECIMALS, COMMA_SEPARATED)}';
   }
 
   /**

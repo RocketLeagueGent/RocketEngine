@@ -1836,7 +1836,7 @@ class FreeplayState extends MusicBeatSubState
     }
 
     // Open the gameplay modifiers menu (Psych-style gameplay changers).
-    if (FlxG.keys.justPressed.M && subState == null && uiStateMachine.canInteract())
+    if (FlxG.keys.justPressed.CONTROL && subState == null && uiStateMachine.canInteract())
     {
       final prevPersistent:Bool = persistentUpdate;
       persistentUpdate = false;
@@ -2876,7 +2876,7 @@ class FreeplayState extends MusicBeatSubState
           minimalMode: false,
 
           #if FEATURE_DEBUG_FUNCTIONS
-          botPlayMode: GameplayModifiers.botplay || FlxG.keys.pressed.SHIFT, mirrored: FlxG.keys.pressed.CONTROL,
+          botPlayMode: GameplayModifiers.botplay || FlxG.keys.pressed.SHIFT, mirrored: FlxG.keys.pressed.ALT,
           #else
           botPlayMode: GameplayModifiers.botplay,
           #end
@@ -3059,7 +3059,7 @@ class FreeplayState extends MusicBeatSubState
         songDifficulty?.variation ?? Constants.DEFAULT_VARIATION) ?? [];
       var instSuffix:String = baseInstrumentalId;
       #if FEATURE_DEBUG_FUNCTIONS
-      if (altInstrumentalIds.length > 0 && FlxG.keys.pressed.CONTROL)
+      if (altInstrumentalIds.length > 0 && FlxG.keys.pressed.M)
       {
         instSuffix = altInstrumentalIds[0];
       }

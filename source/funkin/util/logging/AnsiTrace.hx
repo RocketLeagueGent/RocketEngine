@@ -23,6 +23,23 @@ class AnsiTrace
   private static final logFilePath:String = 'logs/log-${DateUtil.generateTimestamp()}.txt';
   private static var logFile:Null<FileOutput> = null;
   private static var logFileClosed:Bool = false;
+
+  static function fileTimestamp():String
+  {
+    final now:Date = Date.now();
+    final ms:Int = Std.int(haxe.Timer.stamp() * 1000) % 1000;
+    return '[' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' + pad2(now.getSeconds()) + '.' + pad3(ms) + '] ';
+  }
+
+  static function pad2(value:Int):String
+  {
+    return value < 10 ? '0$value' : '$value';
+  }
+
+  static function pad3(value:Int):String
+  {
+    return value < 100 ? '0' + pad2(value) : '$value';
+  }
   #end
 
   /**
@@ -34,7 +51,7 @@ class AnsiTrace
   {
     #if (sys && FEATURE_DEBUG_FILE_LOGGING)
     @:nullSafety(Off)
-    var logStr:String = haxe.Log.formatOutput(v, info) + "\n";
+    var logStr:String = fileTimestamp() + haxe.Log.formatOutput(v, info) + "\n";
     #end
 
     var str:String = formatOutput(v, info);

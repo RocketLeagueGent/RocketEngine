@@ -277,8 +277,12 @@ class LoadingState extends MusicBeatSubState
 
     var shouldPreloadLevelAssets:Bool = !(params?.minimalMode ?? false);
 
-    if (shouldPreloadLevelAssets)
+    // Preloading must run AFTER the cache purge (see below): purging would otherwise destroy
+    // everything it just cached, forcing PlayState to reload it all from disk.
+    var preloadPlayStateAssets:() -> Void = function()
     {
+      if (!shouldPreloadLevelAssets) return;
+
       preloadLevelAssets();
 
       // Cache the note style.
@@ -288,6 +292,13 @@ class LoadingState extends MusicBeatSubState
         var noteStyle = NoteStyleRegistry.instance.fetchEntry(songDifficulty.noteStyle ?? '');
         if (noteStyle == null) noteStyle = NoteStyleRegistry.instance.fetchDefault();
         FunkinMemory.cacheNoteStyle(noteStyle);
+
+        // Warm the instrumental and vocals so PlayState.create() doesn't reload them from disk.
+        if (!(params.overrideMusic ?? false))
+        {
+          songDifficulty.cacheInst(params.targetInstrumental ?? '');
+          songDifficulty.cacheVocals();
+        }
       }
 
       // TODO: This sucks lol.
@@ -346,19 +357,20 @@ class LoadingState extends MusicBeatSubState
           }, true);
         }
       }
-    }
+    };
 
     if (asSubState)
     {
+      preloadPlayStateAssets();
       FlxG.state.openSubState(cast playStateCtor());
     }
     else
     {
-      // funkin.FunkinMemory.clearFreeplay();
       FlxG.signals.preStateSwitch.addOnce(function()
       {
         funkin.FunkinMemory.clearFreeplay();
         funkin.FunkinMemory.purgeCache(true);
+        preloadPlayStateAssets();
       });
       FlxG.switchState(playStateCtor);
     }

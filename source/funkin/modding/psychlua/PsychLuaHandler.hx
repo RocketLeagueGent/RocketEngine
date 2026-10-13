@@ -227,6 +227,18 @@ class PsychLuaHandler
         return instance != null ? instance.playerStrumline : null;
       case 'opponentStrumline':
         return instance != null ? instance.opponentStrumline : null;
+      case 'playerStrums':
+        var psStrum:Dynamic = instance != null ? instance.playerStrumline : null;
+        return psStrum != null ? psStrum.strumlineNotes : null;
+      case 'opponentStrums':
+        var osStrum:Dynamic = instance != null ? instance.opponentStrumline : null;
+        return osStrum != null ? osStrum.strumlineNotes : null;
+      case 'boyfriendGroup' | 'bfGroup':
+        return stage != null ? [stage.getBoyfriend()] : null;
+      case 'dadGroup':
+        return stage != null ? [stage.getDad()] : null;
+      case 'girlfriendGroup' | 'gfGroup':
+        return stage != null ? [stage.getGirlfriend()] : null;
       default:
         return null;
     }

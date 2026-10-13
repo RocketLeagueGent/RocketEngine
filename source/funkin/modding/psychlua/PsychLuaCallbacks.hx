@@ -16,6 +16,7 @@ import flixel.util.FlxAxes;
 import funkin.Conductor;
 import funkin.Highscore;
 import funkin.Paths;
+import funkin.Preferences;
 import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinSprite;
 import funkin.play.PlayState;
@@ -143,7 +144,7 @@ class PsychLuaCallbacks
       if (split.length > 1)
       {
         var parent:Dynamic = resolvePath(script, split.slice(0, -1));
-        if (parent != null) Reflect.setField(parent, split[split.length - 1], value);
+        if (parent != null) Reflect.setProperty(parent, split[split.length - 1], value);
         return value;
       }
       setSpecialOrInstance(script, variable, value);
@@ -153,6 +154,7 @@ class PsychLuaCallbacks
     Lua_helper.add_callback(lua, 'getPropertyFromClass', function(classVar:String, variable:String,
         ?allowMaps:Bool = false):Dynamic
     {
+      if (classVar == 'ClientPrefs') return getClientPref(variable);
       var cl:Dynamic = Type.resolveClass(classVar);
       if (cl == null)
       {
@@ -172,6 +174,11 @@ class PsychLuaCallbacks
     Lua_helper.add_callback(lua, 'setPropertyFromClass', function(classVar:String, variable:String, value:Dynamic,
         ?allowMaps:Bool = false, ?allowInstances:Bool = false):Dynamic
     {
+      if (classVar == 'ClientPrefs')
+      {
+        setClientPref(variable, value);
+        return value;
+      }
       var cl:Dynamic = Type.resolveClass(classVar);
       if (cl == null)
       {
@@ -185,7 +192,7 @@ class PsychLuaCallbacks
         if (target == null) return null;
         target = Reflect.getProperty(target, split[i]);
       }
-      if (target != null) Reflect.setField(target, split[split.length - 1], value);
+      if (target != null) Reflect.setProperty(target, split[split.length - 1], value);
       return value;
     });
 
@@ -233,7 +240,7 @@ class PsychLuaCallbacks
         var members:Dynamic = Reflect.getProperty(groupObj, 'members');
         if (members != null) item = members[index];
       }
-      if (item != null) Reflect.setField(item, Std.string(variable), value);
+      if (item != null) Reflect.setProperty(item, Std.string(variable), value);
       return value;
     });
 
@@ -424,7 +431,7 @@ class PsychLuaCallbacks
     Lua_helper.add_callback(lua, 'setObjectOrder', function(tag:String, order:Int):Void
     {
       var obj:Dynamic = PsychLuaHandler.luaObjects.get(tag != null ? tag.replace('.', '') : '');
-      if (obj != null) Reflect.setField(obj, 'zIndex', order);
+      if (obj != null) Reflect.setProperty(obj, 'zIndex', order);
     });
 
     Lua_helper.add_callback(lua, 'addAnimationByPrefix', function(tag:String, name:String, prefix:String,
@@ -758,6 +765,54 @@ class PsychLuaCallbacks
   }
 
   /**
+   * Backing store for Psych `ClientPrefs` fields with no engine equivalent, pre-filled with
+   * Psych defaults so scripts that read before writing get sane values.
+   */
+  static final clientPrefsBacking:Map<String, Dynamic> = [
+    'hideHud' => false,
+    'ghostTapping' => true,
+    'noteOffset' => 0,
+    'lowQuality' => false,
+    'antialiasing' => true,
+    'controllerMode' => false,
+    'botPlay' => false
+  ];
+
+  /**
+   * Read a Psych `ClientPrefs` field. Mapped fields read `funkin.Preferences` live;
+   * the rest come from the session backing map.
+   */
+  static function getClientPref(name:String):Dynamic
+  {
+    if (name == null) return null;
+    return switch (name)
+    {
+      case 'downScroll': Preferences.downscroll;
+      case 'middleScroll': Preferences.middlescroll;
+      case 'flashingLights': Preferences.flashingLights;
+      case 'framerate': Preferences.framerate;
+      default: clientPrefsBacking.exists(name) ? clientPrefsBacking.get(name) : null;
+    }
+  }
+
+  /**
+   * Write a Psych `ClientPrefs` field. Mapped fields write `funkin.Preferences` (persisted
+   * to save); the rest go to the session backing map so writes round-trip on read.
+   */
+  static function setClientPref(name:String, value:Dynamic):Void
+  {
+    if (name == null) return;
+    switch (name)
+    {
+      case 'downScroll': Preferences.downscroll = value;
+      case 'middleScroll': Preferences.middlescroll = value;
+      case 'flashingLights': Preferences.flashingLights = value;
+      case 'framerate': Preferences.framerate = value;
+      default: clientPrefsBacking.set(name, value);
+    }
+  }
+
+  /**
    * Resolve a possibly-dotted object path:
    * luaObjects tag -> special names (game/boyfriend/dad/gf/cameras/etc) -> PlayState fields.
    */
@@ -830,7 +885,7 @@ class PsychLuaCallbacks
 
     var instance:Dynamic = PlayState.instance;
     if (instance == null) return;
-    Reflect.setField(instance, name, value);
+    Reflect.setProperty(instance, name, value);
   }
 
   /** Map a Psych ease-name string to a FlxEase function (LuaUtils.getTweenEaseByString). */

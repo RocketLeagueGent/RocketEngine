@@ -224,7 +224,20 @@ class Paths implements ConsoleClass
 
   public static function getSparrowAtlas(key:String, ?library:String):FlxAtlasFrames
   {
-    return FlxAtlasFrames.fromSparrow(image(key, library), file('images/$key.xml', library));
+    var imagePath:String = image(key, library);
+    var xmlPath:String = file('images/$key.xml', library);
+
+    #if sys
+    // Psych mod atlases live on disk, outside the asset manifest; flixel's
+    // bitmap front-end can't load them by path, so build the frames from disk.
+    if (!imagePath.contains(':') && sys.FileSystem.exists(imagePath) && sys.FileSystem.exists(xmlPath))
+    {
+      var bitmap:Null<openfl.display.BitmapData> = openfl.display.BitmapData.fromFile(imagePath);
+      if (bitmap != null) return FlxAtlasFrames.fromSparrow(bitmap, sys.io.File.getContent(xmlPath));
+    }
+    #end
+
+    return FlxAtlasFrames.fromSparrow(imagePath, xmlPath);
   }
 
   public static function getAnimateAtlas(key:String, ?library:String, settings:AtlasSpriteSettings):FlxAnimateFrames

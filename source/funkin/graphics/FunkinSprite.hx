@@ -237,6 +237,20 @@ class FunkinSprite extends FlxAnimate
   {
     var graphicKey:String = Paths.image(key);
 
+    #if sys
+    // Psych mod images live on disk, outside the asset manifest; flixel's
+    // bitmap front-end can't load them by path, so read from disk directly.
+    if (!graphicKey.contains(':') && sys.FileSystem.exists(graphicKey))
+    {
+      var bitmap:Null<openfl.display.BitmapData> = openfl.display.BitmapData.fromFile(graphicKey);
+      if (bitmap != null)
+      {
+        loadBitmapData(bitmap, false);
+        return this;
+      }
+    }
+    #end
+
     if (!Assets.exists(graphicKey, IMAGE))
     {
       FlxG.log.error('Texture not found, check your path! $graphicKey');

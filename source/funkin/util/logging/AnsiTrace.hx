@@ -67,7 +67,12 @@ class AnsiTrace
         logFileClosed = true;
       }, true, FlxMath.MIN_VALUE_INT);
     }
-    if (logFile != null && !logFileClosed) logFile.writeString(logStr);
+    if (logFile != null && !logFileClosed)
+    {
+      logFile.writeString(logStr);
+      // Flush after every line so buffered traces survive a hard crash.
+      logFile.flush();
+    }
     #end
     Sys.println(str);
     #else

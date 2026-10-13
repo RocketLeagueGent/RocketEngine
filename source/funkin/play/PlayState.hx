@@ -987,6 +987,9 @@ class PlayState extends MusicBeatSubState
     // This step ensures z-indexes are applied properly,
     // and it's important to call it last so all elements get affected.
     refresh();
+
+    // Psych parity: scripts receive onCreatePost once the state is fully built.
+    funkin.modding.psychlua.PsychLuaHandler.callOnLuas('onCreatePost', [], true);
   }
 
   public function togglePauseButton(visible:Bool = false):Void
@@ -1493,12 +1496,19 @@ class PlayState extends MusicBeatSubState
           };
 
           var eventEvent:SongEventScriptEvent = new SongEventScriptEvent(event);
-          dispatchEvent(eventEvent);
-
-          // Calling event.cancelEvent() skips the event. Neat!
-          if (!eventEvent.eventCanceled)
+          try
           {
-            SongEventRegistry.handleEvent(event);
+            dispatchEvent(eventEvent);
+
+            // Calling event.cancelEvent() skips the event. Neat!
+            if (!eventEvent.eventCanceled)
+            {
+              SongEventRegistry.handleEvent(event);
+            }
+          }
+          catch (e:Dynamic)
+          {
+            trace('PlayState: FAILED to dispatch song event "${event.eventKind}" at ${event.time}: $e');
           }
         }
       }

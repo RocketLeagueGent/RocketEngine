@@ -97,6 +97,9 @@ class PsychModHandler
   /** Scripts inside `scripts/` that run everywhere (Psych global scripts). */
   public static var globalScripts:Array<String> = [];
 
+  /** Companion stage scripts: `stages/<stageId>.lua`, keyed by normalized stage id. */
+  public static var stageScripts:Map<String, Array<String>> = [];
+
   /**
    * Scan the mods folder(s) for Psych Engine format mods.
    * Safe to call multiple times (e.g. on hot reload); replaces the previous index.
@@ -112,6 +115,7 @@ class PsychModHandler
     characterFiles = [];
     stageFiles = [];
     globalScripts = [];
+    stageScripts = [];
 
     for (root in getModRoots())
     {
@@ -757,10 +761,25 @@ class PsychModHandler
       if (!meta.characters.contains(charId)) meta.characters.push(charId);
     }
 
-    // Stages: stages/*.json
+    // Stages: stages/*.json plus their companion scripts stages/*.lua
     for (file in safeReadDir('$modPath/stages'))
     {
-      if (!file.toLowerCase().endsWith('.json')) continue;
+      var lc:String = file.toLowerCase();
+      if (lc.endsWith('.lua') || lc.endsWith('.hx'))
+      {
+        var scriptStageId:String = normalizeId(file.substr(0, file.length - 4));
+        if (scriptStageId == '') continue;
+        var scripts:Null<Array<String>> = stageScripts.get(scriptStageId);
+        if (scripts == null)
+        {
+          scripts = [];
+          stageScripts.set(scriptStageId, scripts);
+        }
+        var scriptPath:String = '$modPath/stages/$file';
+        if (!scripts.contains(scriptPath)) scripts.push(scriptPath);
+        continue;
+      }
+      if (!lc.endsWith('.json')) continue;
       var stageId:String = normalizeId(file.substr(0, file.length - 5));
       if (stageId == '') continue;
       if (!stageFiles.exists(stageId)) stageFiles.set(stageId, '$modPath/stages/$file');

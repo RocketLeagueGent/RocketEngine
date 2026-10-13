@@ -92,6 +92,17 @@ class PsychLuaHandler
         bootScript(path);
       }
     }
+
+    // Stage companion scripts (stages/<stageId>.lua) run alongside the song's scripts.
+    var stageName:String = PlayState.instance?.currentStage?.stageName ?? '';
+    var normalizedStage:String = PsychModHandler.normalizeId(stageName);
+    if (normalizedStage != '' && PsychModHandler.stageScripts.exists(normalizedStage))
+    {
+      for (path in PsychModHandler.stageScripts.get(normalizedStage))
+      {
+        bootScript(path);
+      }
+    }
     #end
   }
 

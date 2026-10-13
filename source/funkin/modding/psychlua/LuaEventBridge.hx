@@ -14,6 +14,9 @@ import funkin.play.notes.NoteSprite;
  *
  * Locked dispatch map (Psych 1.0.4 parity):
  * - COUNTDOWN_START  -> `onStartCountdown()`            (Function_Stop cancels the countdown event)
+ * - COUNTDOWN_STEP   -> `onCountdownTick(counter)`
+ * - SONG_STEP_HIT    -> `onStepHit()`
+ * - SONG_BEAT_HIT    -> `onBeatHit()`
  * - SONG_EVENT       -> `onEvent(name, value1, value2)` (Function_Stop cancels)
  * - NOTE_HIT         -> `goodNoteHit` / `opponentNoteHit` by strumline ownership
  * - NOTE_MISS        -> `noteMiss`
@@ -36,6 +39,34 @@ class LuaEventBridge extends Module
   override public function onCountdownStart(event:CountdownScriptEvent):Void
   {
     if (PsychLuaHandler.callOnLuas('onStartCountdown')) event.cancelEvent();
+  }
+
+  override public function onCountdownStep(event:CountdownScriptEvent):Void
+  {
+    PsychLuaHandler.callOnLuas('onCountdownTick', [countdownIndex(event.step)], true);
+  }
+
+  override public function onStepHit(event:SongTimeScriptEvent):Void
+  {
+    PsychLuaHandler.callOnLuas('onStepHit', [], true);
+  }
+
+  override public function onBeatHit(event:SongTimeScriptEvent):Void
+  {
+    PsychLuaHandler.callOnLuas('onBeatHit', [], true);
+  }
+
+  /** Psych's onCountdownTick counter: 0=THREE, 1=TWO, 2=ONE, 3=GO. */
+  function countdownIndex(step:funkin.play.Countdown.CountdownStep):Int
+  {
+    return switch (step)
+    {
+      case THREE: 0;
+      case TWO: 1;
+      case ONE: 2;
+      case GO: 3;
+      default: -1;
+    }
   }
 
   override public function onSongEvent(event:SongEventScriptEvent):Void
@@ -67,6 +98,7 @@ class LuaEventBridge extends Module
       }
     }
 
+    trace('[PSYCH LUA] onEvent("$name", "$value1", "$value2")');
     if (PsychLuaHandler.callOnLuas('onEvent', [name, value1, value2])) event.cancelEvent();
   }
 

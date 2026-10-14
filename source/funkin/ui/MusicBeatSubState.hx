@@ -9,6 +9,7 @@ import funkin.modding.events.ScriptEvent;
 import funkin.modding.IScriptedClass.IEventHandler;
 import funkin.modding.module.ModuleHandler;
 import funkin.modding.PolymodHandler;
+import funkin.util.BopThrottle;
 import funkin.util.SortUtil;
 import funkin.util.WindowUtil;
 import flixel.util.FlxSort;
@@ -192,6 +193,11 @@ class MusicBeatSubState extends FlxSubState implements IEventHandler
    * Continues outside of PlayState, for things like animations in menus.
    * @return Whether the event should continue (not canceled).
    */
+  /**
+   * The `FlxG.game.ticks` value of the last dispatched beat event, used to throttle beat visuals.
+   */
+  var lastBeatEventMs:Float = 0;
+
   public function stepHit():Bool
   {
     if (this.subState != null && !persistentUpdate) return false;
@@ -213,6 +219,9 @@ class MusicBeatSubState extends FlxSubState implements IEventHandler
   public function beatHit():Bool
   {
     if (this.subState != null && !persistentUpdate) return false;
+
+    if (!BopThrottle.allow(lastBeatEventMs)) return true;
+    lastBeatEventMs = FlxG.game.ticks;
 
     var event:ScriptEvent = new SongTimeScriptEvent(SONG_BEAT_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
 

@@ -11,6 +11,7 @@ import flixel.util.FlxSort;
 import funkin.modding.PolymodHandler;
 import funkin.modding.events.ScriptEvent;
 import funkin.modding.module.ModuleHandler;
+import funkin.util.BopThrottle;
 import funkin.util.SortUtil;
 import funkin.util.WindowUtil;
 import funkin.input.Controls;
@@ -40,6 +41,11 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
   public var conductorInUse(get, set):Conductor;
 
   var _conductorInUse:Null<Conductor>;
+
+  /**
+   * The `FlxG.game.ticks` value of the last dispatched beat event, used to throttle beat visuals.
+   */
+  var lastBeatEventMs:Float = 0;
 
   function get_conductorInUse():Conductor
   {
@@ -237,6 +243,9 @@ class MusicBeatState extends FlxTransitionableState implements IEventHandler
   public function beatHit():Bool
   {
     if (this.subState != null && !persistentUpdate) return false;
+
+    if (!BopThrottle.allow(lastBeatEventMs)) return true;
+    lastBeatEventMs = FlxG.game.ticks;
 
     var event = new SongTimeScriptEvent(SONG_BEAT_HIT, conductorInUse.currentBeat, conductorInUse.currentStep);
 

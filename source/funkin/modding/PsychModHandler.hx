@@ -470,6 +470,7 @@ class PsychModHandler
     {
       var data:StageData = new StageData();
       data.name = stageId;
+      data.psychCoordinates = true;
       data.cameraZoom = readFloatField(json, 'defaultZoom', 1.0);
 
       var bfPos:Null<Array<Dynamic>> = readPosField(json, 'boyfriend');

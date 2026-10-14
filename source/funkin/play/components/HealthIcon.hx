@@ -8,6 +8,7 @@ import flixel.tweens.FlxTween;
 import flixel.tweens.FlxEase;
 import funkin.data.character.CharacterData.CharacterDataParser;
 import funkin.graphics.FunkinSprite;
+import funkin.util.BopThrottle;
 import funkin.util.MathUtil;
 
 /**
@@ -64,6 +65,11 @@ class HealthIcon extends FunkinSprite
    * but why not leave it in for the script kiddies?
    */
   public var bopAngle:Float = 0.0;
+
+  /**
+   * The `FlxG.game.ticks` value of the last bop, used to throttle bops at high playback rates.
+   */
+  var lastBopMs:Float = 0;
 
   /**
    * The player the health icon is attached to.
@@ -299,12 +305,15 @@ class HealthIcon extends FunkinSprite
   public function onStepHit(curStep:Int):Void
   {
     // Make the icons bop.
-    if (bopEvery != 0 && curStep % bopEvery == 0 && shouldBop)
+    if (bopEvery != 0 && curStep % bopEvery == 0 && shouldBop && BopThrottle.allow(lastBopMs))
     {
+      lastBopMs = FlxG.game.ticks;
+
       bopTween?.cancel();
-      setGraphicSize(Std.int(this.width + (HEALTH_ICON_SIZE * this.size.x * BOP_SCALE)), 0);
-      bopTween = FlxTween.num(this.width + (HEALTH_ICON_SIZE * this.size.x * BOP_SCALE), HEALTH_ICON_SIZE * this.size.x,
-        Math.min(Conductor.instance.stepLengthMs * 0.002, .175), {
+      var baseSize:Float = HEALTH_ICON_SIZE * this.size.x;
+      var bopSize:Float = baseSize + (baseSize * BOP_SCALE);
+      setGraphicSize(Std.int(bopSize), 0);
+      bopTween = FlxTween.num(bopSize, baseSize, Math.min(Conductor.instance.stepLengthMs * 0.002, .175), {
           onComplete: _ -> bopTween = null
         }, value ->
       {

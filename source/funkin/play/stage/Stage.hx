@@ -448,15 +448,28 @@ class Stage extends FlxSpriteGroup implements IPlayStateScriptedClass implements
     {
       character.zIndex = stageCharData.zIndex;
 
-      // Start with the per-stage character position.
-      // Subtracting the origin ensures characters are positioned relative to their feet.
-      // Subtracting the global offset allows positioning on a per-character basis.
-      // We previously applied the global offset here but that is now done elsewhere.
-      character.x = stageCharData.position[0] - character.characterOrigin.x;
-      character.y = stageCharData.position[1] - character.characterOrigin.y;
-
       var finalScale = character.getBaseScale() * stageCharData.scale;
-      character.setScale(finalScale); // Don't use scale.set for characters!
+
+      if (_data.psychCoordinates == true)
+      {
+        // Psych stage positions are the sprite's top-left corner; the character's own position
+        // (globalOffsets) gets re-applied by getScreenPosition during draw, so place the bare corner here.
+        character.setScale(finalScale); // Don't use scale.set for characters!
+        character.x = stageCharData.position[0];
+        character.y = stageCharData.position[1];
+      }
+      else
+      {
+        // Start with the per-stage character position.
+        // Subtracting the origin ensures characters are positioned relative to their feet.
+        // Subtracting the global offset allows positioning on a per-character basis.
+        // We previously applied the global offset here but that is now done elsewhere.
+        character.x = stageCharData.position[0] - character.characterOrigin.x;
+        character.y = stageCharData.position[1] - character.characterOrigin.y;
+
+        character.setScale(finalScale); // Don't use scale.set for characters!
+      }
+
       character.originalPosition.set(character.x, character.y);
 
       // Reset the camera focus point to be based on the new original position.

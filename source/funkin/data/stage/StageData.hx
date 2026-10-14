@@ -20,6 +20,14 @@ class StageData
   @:default('shared') @:optional
   public var directory:Null<String>;
 
+  /**
+   * If true, character positions are Psych Engine-style sprite top-left corners
+   * (with each character's own position offsets added on top) instead of
+   * V-Slice bottom-center feet anchors. Set when a stage is converted from a Psych mod.
+   */
+  @:default(false) @:optional
+  public var psychCoordinates:Bool = false;
+
   public function new()
   {
     this.version = StageRegistry.STAGE_DATA_VERSION;

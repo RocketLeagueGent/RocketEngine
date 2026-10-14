@@ -70,6 +70,7 @@ import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.MusicBeatSubState;
 import funkin.ui.transition.LoadingState;
 import funkin.util.SerializerUtil;
+import funkin.util.BopThrottle;
 import funkin.util.HapticUtil;
 import funkin.util.GRhythmUtil;
 import haxe.Int64;
@@ -339,6 +340,11 @@ class PlayState extends MusicBeatSubState
    * @default `101.5%`
    */
   public var cameraBopIntensity:Float = Constants.DEFAULT_BOP_INTENSITY;
+
+  /**
+   * The `FlxG.game.ticks` value of the last camera bop, used to throttle bops at high playback rates.
+   */
+  var lastCameraBopMs:Float = 0;
 
   /**
    * Intensity of the HUD camera zoom.
@@ -1813,8 +1819,10 @@ class PlayState extends MusicBeatSubState
     if (Preferences.zoomCamera
       && camHUD.zoom < (MAX_RELATIVE_CAM_ZOOM * defaultHUDCameraZoom)
       && cameraZoomRate > 0
+      && BopThrottle.allow(lastCameraBopMs)
       && (Conductor.instance.currentStep + cameraZoomRateOffset * Constants.STEPS_PER_BEAT) % (cameraZoomRate * Constants.STEPS_PER_BEAT) == 0)
     {
+      lastCameraBopMs = FlxG.game.ticks;
       // Set zoom multiplier for camera bop.
       cameraBopMultiplier = cameraBopIntensity;
       // HUD camera zoom still uses old system. To change. (+3%)
@@ -3277,9 +3285,11 @@ class PlayState extends MusicBeatSubState
     health += healthChange > 0 ? healthChange * GameplayModifiers.healthGain : healthChange * GameplayModifiers.healthLoss;
     if (isComboBreak)
     {
+      var brokenCombo:Int = Highscore.tallies.combo;
       // Break the combo, but don't increment tallies.misses.
       if (Highscore.tallies.combo >= 10) comboPopUps.displayCombo(0);
       Highscore.tallies.combo = 0;
+      playGirlfriendCry(brokenCombo);
     }
     else
     {
@@ -3287,6 +3297,28 @@ class PlayState extends MusicBeatSubState
       if (Highscore.tallies.combo > Highscore.tallies.maxCombo) Highscore.tallies.maxCombo = Highscore.tallies.combo;
     }
     songScore += score;
+  }
+
+  /**
+   * Psych parity: when the player breaks a meaningful combo, the girlfriend plays her
+   * sad/crying animation, if her character data defines one.
+   * @param brokenCombo The combo value just before it was reset.
+   */
+  function playGirlfriendCry(brokenCombo:Int):Void
+  {
+    if (brokenCombo <= 5) return;
+
+    var girlfriend:Null<BaseCharacter> = currentStage?.getGirlfriend();
+    if (girlfriend == null) return;
+
+    for (animName in ['sad', 'cry', 'drop70'])
+    {
+      if (girlfriend.hasAnimation(animName))
+      {
+        girlfriend.playAnimation(animName);
+        return;
+      }
+    }
   }
 
   /**

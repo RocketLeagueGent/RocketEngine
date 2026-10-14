@@ -6,6 +6,7 @@ import flixel.math.FlxRect;
 import flixel.util.FlxTimer;
 import funkin.modding.IScriptedClass.IPlayStateScriptedClass;
 import funkin.modding.events.ScriptEvent;
+import funkin.util.BopThrottle;
 
 typedef AnimationFrameCallback = String->Int->Int->Void;
 typedef AnimationFinishedCallback = String->Void;
@@ -61,6 +62,11 @@ class Bopper extends StageProp implements IPlayStateScriptedClass
    * for characters/players, it should be false so it doesn't cut off their animations!!!!!
    */
   public var shouldBop:Bool = true;
+
+  /**
+   * The `FlxG.game.ticks` value of the last dance, used to throttle bops at high playback rates.
+   */
+  var lastBopMs:Float = 0;
 
   function set_idleSuffix(value:String):String
   {
@@ -163,8 +169,9 @@ class Bopper extends StageProp implements IPlayStateScriptedClass
    */
   public function onStepHit(event:SongTimeScriptEvent)
   {
-    if (danceEvery > 0 && (event.step % (danceEvery * Constants.STEPS_PER_BEAT)) == 0)
+    if (danceEvery > 0 && (event.step % (danceEvery * Constants.STEPS_PER_BEAT)) == 0 && BopThrottle.allow(lastBopMs))
     {
+      lastBopMs = FlxG.game.ticks;
       dance(shouldBop);
     }
   }

@@ -62,7 +62,7 @@ class CallbackHandler
       var ret:Dynamic = Reflect.callMethod(null, cbf, args);
       if (ret != null)
       {
-        Convert.toLua(l, ret);
+        if (!Convert.toLua(l, ret)) Lua.pushnil(l);
         return 1;
       }
     }

@@ -138,6 +138,7 @@ class PsychLuaHandler
   {
     #if cpp
     if (args == null) args = [];
+    syncTimingGlobals();
     var stopped:Bool = false;
     for (script in [for (s in LuaScript.allScripts) s])
     {
@@ -188,6 +189,31 @@ class PsychLuaHandler
     script.setGlobal('iconP2', instance != null ? instance.iconP2 : null);
     script.setGlobal('healthBar', instance != null ? instance.healthBar : null);
     script.setGlobal('songName', instance?.currentSong?.id ?? '');
+    syncTimingGlobals();
+  }
+
+  /**
+   * Push Psych timing globals (`curBeat`, `curStep`, `curDecBeat`, `curDecStep`, `crochet`,
+   * `stepCrochet`, `bpm`, `curBpm`, `songPosition`) into every live script.
+   * Psych parity: these are bare Lua globals that must hold fresh values whenever a callback
+   * runs — without them, scripts reading `curBeat` raise nil-arithmetic errors.
+   */
+  public static function syncTimingGlobals():Void
+  {
+    var conductor:Conductor = Conductor.instance;
+    if (conductor == null) return;
+    for (script in [for (s in LuaScript.allScripts) s])
+    {
+      script.setGlobal('curBeat', conductor.currentBeat);
+      script.setGlobal('curStep', conductor.currentStep);
+      script.setGlobal('curDecBeat', conductor.currentBeatTime);
+      script.setGlobal('curDecStep', conductor.currentStepTime);
+      script.setGlobal('crochet', conductor.beatLengthMs);
+      script.setGlobal('stepCrochet', conductor.stepLengthMs);
+      script.setGlobal('bpm', conductor.startingBPM);
+      script.setGlobal('curBpm', conductor.bpm);
+      script.setGlobal('songPosition', conductor.songPosition);
+    }
   }
   #end
 

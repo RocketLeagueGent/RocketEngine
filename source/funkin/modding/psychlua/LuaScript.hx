@@ -66,12 +66,11 @@ class LuaScript
 
     setBaseGlobals();
     PsychLuaCallbacks.registerAll(this);
+    allScripts.push(this);
     // game/boyfriend/camHUD/etc must exist before the file body and onCreate run.
     PsychLuaHandler.refreshDynamicGlobals(this);
 
     loadFile();
-
-    allScripts.push(this);
   }
 
   /**
@@ -133,7 +132,7 @@ class LuaScript
 
       for (arg in args)
       {
-        Convert.toLua(lua, arg);
+        if (!Convert.toLua(lua, arg)) Lua.pushnil(lua);
       }
 
       var status:Int = Lua.pcall(lua, args.length, 1, 0);
@@ -156,13 +155,18 @@ class LuaScript
     }
   }
 
-  /** Set a global variable inside this script's state. */
+  /**
+   * Set a global variable inside this script's state.
+   * Values with no Lua representation (class instances, Haxe functions) are pushed as nil so the
+   * stack stays balanced — `lua_setglobal` always pops exactly one value, and popping below base
+   * corrupts the state's `cframe`, which panics on the next caught Lua error.
+   */
   public function setGlobal(name:String, value:Dynamic):Void
   {
     if (!isAlive || isBroken) return;
     try
     {
-      Convert.toLua(lua, value);
+      if (!Convert.toLua(lua, value)) Lua.pushnil(lua);
       Lua.setglobal(lua, name);
     }
     catch (e:Dynamic)

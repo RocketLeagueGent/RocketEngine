@@ -2808,6 +2808,14 @@ class PlayState extends MusicBeatSubState
       // It might still be on screen.
       if (note.hasMissed && !note.handledMiss)
       {
+        // Botplay never misses: swallow the miss entirely (no event, no animation, no penalty).
+        // Defense in depth — GRhythmUtil already can't mark bot notes as missed.
+        if (isBotPlayMode)
+        {
+          note.handledMiss = true;
+          continue;
+        }
+
         // Call an event to allow canceling the note miss.
         // NOTE: This is what handles the character animations!
         var event:NoteScriptEvent = new NoteScriptEvent(NOTE_MISS, note, Constants.HEALTH_MISS_PENALTY, Highscore.tallies.combo, true);

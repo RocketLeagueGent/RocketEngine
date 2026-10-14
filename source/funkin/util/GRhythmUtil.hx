@@ -81,6 +81,17 @@ class GRhythmUtil
       return {botplayHit: false, cont: false};
     }
 
+    // Check if we're not being controlled (ie, botplay/opponent).
+    // This MUST run before the miss check below: if songPosition jumps from before the note
+    // to past the window end in a single frame (lag spike, high playback rate), the miss
+    // branch would mark the note missed before the bot ever got the chance to hit it.
+    // The bot and the opponent never miss.
+    if (!isControlled && inUseConductor.songPosition >= windowCenter)
+    {
+      note.tooEarly = false;
+      return {botplayHit: true, cont: true};
+    }
+
     // Treat notes as not in window if they are greater or less than the hit window
     if (inUseConductor.songPosition > windowEnd)
     {
@@ -90,9 +101,6 @@ class GRhythmUtil
       if (note.holdNoteSprite != null) note.holdNoteSprite.missedNote = true;
       return {botplayHit: false, cont: true};
     }
-
-    // Check if we're not being controlled (ie, botplay/opponent)
-    if (!isControlled && inUseConductor.songPosition >= windowCenter) return {botplayHit: true, cont: true};
 
     if (note.holdNoteSprite != null) note.holdNoteSprite.missedNote = false;
 

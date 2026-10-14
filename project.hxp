@@ -964,15 +964,21 @@ class Project extends HXProject
     setHaxedef("lime_disable_assets_version");
 
     // Enable stack trace tracking. Good for debugging but has a (minor) performance impact.
-    setHaxedef("HXCPP_CHECK_POINTER");
+    // HXCPP_CHECK_POINTER is intentionally NOT enabled: it inserts null-checks into every generated
+    // pointer deref, costing significant runtime speed in both debug and release builds.
+    // STACK_TRACE/STACK_LINE below still capture useful crash diagnostics.
     setHaxedef("HXCPP_STACK_LINE");
     setHaxedef("HXCPP_STACK_TRACE");
     setHaxedef("hscriptPos");
 
+    // Optimize Haxe code in ALL builds (debug AND release) for consistent runtime performance.
+    // The analyzer inlines, propagates constants, and eliminates redundant null checks at the
+    // Haxe level; without it, debug builds generate substantially slower C++.
+    setHaxedef("analyzer-optimize");
+
     if (FEATURE_DEBUG_FUNCTIONS.isDisabled(this))
     {
       setHaxedef("FLX_NO_DEBUG"); // If we aren't using the Flixel debugger, strip it out.
-      setHaxedef("analyzer-optimize"); // Optimize haxe code when not in debug to improve performance.
     }
 
     if (FEATURE_LOG_TRACE.isDisabled(this))

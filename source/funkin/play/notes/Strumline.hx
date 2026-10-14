@@ -544,6 +544,26 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
+   * Place a single column at an absolute screen X, in addition to normal note spacing.
+   * Repositions the arrow immediately; falling notes, holds, splashes and
+   * hold covers pick the new position up from `getXPos()` automatically.
+   * Idempotent: calling it repeatedly with the same absolute X keeps the column there.
+   * @param direction The column to move.
+   * @param absoluteX The screen X the arrow should land on.
+   */
+  public function setColumnX(direction:NoteDirection, absoluteX:Float):Void
+  {
+    var index:Int = DIRECTIONS.indexOf(direction);
+    if (index < 0) return;
+
+    var arrow:StrumlineNote = getByDirection(direction);
+    if (arrow == null) return;
+
+    // Subtract the current offset so the arrow's current X resolves back to its un-offset base.
+    setColumnXOffset(direction, absoluteX - (arrow.x - columnXOffsets[index]));
+  }
+
+  /**
    * For a note's strumTime, calculate its Y position relative to the strumline.
    * NOTE: Assumes Conductor and PlayState are both initialized.
    * @param strumTime

@@ -46,6 +46,11 @@ class LuaEventBridge extends Module
     PsychLuaHandler.callOnLuas('onCountdownTick', [countdownIndex(event.step)], true);
   }
 
+  override public function onCountdownEnd(event:CountdownScriptEvent):Void
+  {
+    PsychLuaHandler.callOnLuas('onCountdownTick', [4], true);
+  }
+
   override public function onStepHit(event:SongTimeScriptEvent):Void
   {
     PsychLuaHandler.callOnLuas('onStepHit', [], true);

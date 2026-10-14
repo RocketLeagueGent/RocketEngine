@@ -21,6 +21,8 @@ import funkin.Preferences;
 import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinSprite;
 import funkin.play.PlayState;
+import funkin.play.notes.Strumline;
+import funkin.play.notes.StrumlineNote;
 
 using StringTools;
 
@@ -242,7 +244,27 @@ class PsychLuaCallbacks
         var members:Dynamic = Reflect.getProperty(groupObj, 'members');
         if (members != null) item = members[index];
       }
-      if (item != null) Reflect.setProperty(item, Std.string(variable), value);
+      if (item != null)
+      {
+        // Psych mods reposition strums directly (e.g. `playerStrums[i].x = ...`);
+        // route x sets through the strumline so falling notes follow the column.
+        if (Std.isOfType(item, StrumlineNote) && Std.string(variable) == 'x')
+        {
+          var playState:PlayState = PlayState.instance;
+          var strumline:Strumline = null;
+          if (playState != null)
+          {
+            if (playState.playerStrumline != null && groupObj == playState.playerStrumline.strumlineNotes) strumline = playState.playerStrumline;
+            else if (playState.opponentStrumline != null && groupObj == playState.opponentStrumline.strumlineNotes) strumline = playState.opponentStrumline;
+          }
+          if (strumline != null)
+          {
+            strumline.setColumnX(cast(item, StrumlineNote).direction, value);
+            return value;
+          }
+        }
+        Reflect.setProperty(item, Std.string(variable), value);
+      }
       return value;
     });
 

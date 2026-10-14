@@ -1102,6 +1102,15 @@ class SongDifficulty
       }
     }
 
+    if (playerVoice == null)
+    {
+      // Kade-style split vocals (e.g. `Voices-Player.ogg` with no plain `Voices.ogg`).
+      var splitPlayerVoice:String = Paths.voices(this.song.id, '-Player$suffix');
+      if (splitPlayerVoice != null && Assets.exists(splitPlayerVoice)) return [splitPlayerVoice];
+      splitPlayerVoice = Paths.voices(this.song.id, '-Player');
+      if (splitPlayerVoice != null && Assets.exists(splitPlayerVoice)) return [splitPlayerVoice];
+    }
+
     return playerVoice != null ? [playerVoice] : [];
   }
 
@@ -1150,6 +1159,15 @@ class SongDifficulty
         // Try again.
         opponentVoice = opponentId == '' ? null : Paths.voices(this.song.id, '-${opponentId}$suffix');
       }
+    }
+
+    if (opponentVoice == null)
+    {
+      // Kade-style split vocals (e.g. `Voices-Opponent.ogg` with no plain `Voices.ogg`).
+      var splitOpponentVoice:String = Paths.voices(this.song.id, '-Opponent$suffix');
+      if (splitOpponentVoice != null && Assets.exists(splitOpponentVoice)) return [splitOpponentVoice];
+      splitOpponentVoice = Paths.voices(this.song.id, '-Opponent');
+      if (splitOpponentVoice != null && Assets.exists(splitOpponentVoice)) return [splitOpponentVoice];
     }
 
     return opponentVoice != null ? [opponentVoice] : [];

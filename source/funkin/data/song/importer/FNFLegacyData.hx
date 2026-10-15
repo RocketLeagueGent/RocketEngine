@@ -27,6 +27,8 @@ class LegacySongData
   public var notes:Either<Array<LegacyNoteSection>, LegacyNoteData>;
   public var song:String; // Song name
   @:optional
+  public var format:Null<String>; // Chart format marker ("psych_v1" = note side baked into the data value)
+  @:optional
   public var events:Null<Array<Dynamic>>;
 
   public function new()

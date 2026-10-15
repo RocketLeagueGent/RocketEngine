@@ -74,17 +74,21 @@ class FNFLegacyImporter
 
     var songChartData:SongChartData = new SongChartData([difficulty => 1.0], [], [difficulty => []]);
 
+    // Psych 1.0.4 ("psych_v1") charts bake the side into the note data value (0-3 = player,
+    // 4-7 = opponent) and ignore mustHitSection for note sides; older charts flip per section.
+    var absoluteNoteSides:Bool = songData.song?.format == 'psych_v1';
+
     if (songData.song?.notes != null)
     {
       switch (songData.song.notes)
       {
         case Left(notes):
           // One difficulty of notes.
-          songChartData.notes.set(difficulty, migrateNoteSections(notes));
+          songChartData.notes.set(difficulty, migrateNoteSections(notes, absoluteNoteSides));
         case Right(difficulties):
-          if (difficulties.easy != null) songChartData.notes.set('easy', migrateNoteSections(difficulties.easy));
-          if (difficulties.normal != null) songChartData.notes.set('normal', migrateNoteSections(difficulties.normal));
-          if (difficulties.hard != null) songChartData.notes.set('hard', migrateNoteSections(difficulties.hard));
+          if (difficulties.easy != null) songChartData.notes.set('easy', migrateNoteSections(difficulties.easy, absoluteNoteSides));
+          if (difficulties.normal != null) songChartData.notes.set('normal', migrateNoteSections(difficulties.normal, absoluteNoteSides));
+          if (difficulties.hard != null) songChartData.notes.set('hard', migrateNoteSections(difficulties.hard, absoluteNoteSides));
       }
     }
 
@@ -203,7 +207,12 @@ class FNFLegacyImporter
 
   static final STRUMLINE_SIZE = 4;
 
-  static function migrateNoteSections(input:Array<LegacyNoteSection>):Array<SongNoteData>
+  /**
+   * Convert legacy sections into flat V-Slice notes.
+   * @param absoluteNoteSides When true (Psych `psych_v1` charts), the data value already encodes
+   * the note side (0-3 = player, 4-7 = opponent) so `mustHitSection` must not flip it.
+   */
+  static function migrateNoteSections(input:Array<LegacyNoteSection>, absoluteNoteSides:Bool = false):Array<SongNoteData>
   {
     var result:Array<SongNoteData> = [];
 
@@ -218,7 +227,7 @@ class FNFLegacyImporter
         if (noteData > (STRUMLINE_SIZE * 2)) noteData = noteData % (2 * STRUMLINE_SIZE); // Handle other engine event notes.
 
         // Flip notes if mustHitSection is FALSE (not true lol).
-        if (!mustHitSection)
+        if (!mustHitSection && !absoluteNoteSides)
         {
           if (noteData >= STRUMLINE_SIZE)
           {

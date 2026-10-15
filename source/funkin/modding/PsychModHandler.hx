@@ -656,7 +656,8 @@ class PsychModHandler
           gfVersion: Reflect.field(json, 'gfVersion'),
           needsVoices: Reflect.field(json, 'needsVoices'),
           notes: Reflect.field(json, 'notes'),
-          events: Reflect.field(json, 'events')
+          events: Reflect.field(json, 'events'),
+          format: Reflect.field(json, 'format')
         }
       };
       return FNFLegacyImporter.parseLegacyDataRaw(haxe.Json.stringify(wrapped), chartPath);

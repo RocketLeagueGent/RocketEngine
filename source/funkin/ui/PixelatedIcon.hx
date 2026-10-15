@@ -35,7 +35,7 @@ class PixelatedIcon extends FunkinSprite
     {
       iconName += charIDParts[i];
 
-      if (Assets.exists(Paths.image(charPath + '${iconName}pixel')))
+      if (imageAssetExists(Paths.image(charPath + '${iconName}pixel')))
       {
         lastValidIconName = iconName;
       }
@@ -45,28 +45,56 @@ class PixelatedIcon extends FunkinSprite
 
     charPath += '${lastValidIconName}pixel';
 
-    if (!Assets.exists(Paths.image(charPath)))
+    var isAnimated = false;
+    var isHealthIconFallback = false;
+
+    if (imageAssetExists(Paths.image(charPath)))
     {
-      trace(' WARNING '.warning() + ' Character ${char} has no freeplay icon.');
-      this.visible = false;
-      return;
+      isAnimated = imageAssetExists(Paths.file('images/$charPath.xml'));
+
+      if (isAnimated)
+      {
+        this.frames = Paths.getSparrowAtlas(charPath);
+      }
+      else
+      {
+        this.loadGraphic(Paths.image(charPath));
+      }
+    }
+    else
+    {
+      // Mods often ship only the health icon (`icons/icon-<char>`); fall back to it.
+      var healthIconPath:String = 'icons/icon-$char';
+      var healthIconPng:String = Paths.image(healthIconPath);
+      var healthIconXml:String = Paths.file('images/$healthIconPath.xml');
+
+      if (!imageAssetExists(healthIconPng) && !imageAssetExists(healthIconXml))
+      {
+        trace(' WARNING '.warning() + ' Character ${char} has no freeplay icon.');
+        this.visible = false;
+        return;
+      }
+
+      isHealthIconFallback = true;
+      if (imageAssetExists(healthIconXml))
+      {
+        this.frames = Paths.getSparrowAtlas(healthIconPath);
+      }
+      else
+      {
+        this.loadTexture(healthIconPath);
+        var cellSize:Int = this.height <= 48 ? 32 : 150;
+        if (this.width > this.height && this.width % cellSize == 0 && this.height % cellSize == 0)
+        {
+          this.loadGraphic(this.graphic, true, cellSize, cellSize);
+        }
+      }
     }
 
     this.visible = true;
     this.char = char; // if we went past this its safe to assume the icon exists so we can assign it
 
-    var isAnimated = Assets.exists(Paths.file('images/$charPath.xml'));
-
-    if (isAnimated)
-    {
-      this.frames = Paths.getSparrowAtlas(charPath);
-    }
-    else
-    {
-      this.loadGraphic(Paths.image(charPath));
-    }
-
-    this.scale.x = this.scale.y = 2;
+    this.scale.x = this.scale.y = isHealthIconFallback ? 1 : 2;
 
     // TODO: Move this to JSON later!! (This code pisses me off) - Abnormal
     switch (char)
@@ -93,5 +121,22 @@ class PixelatedIcon extends FunkinSprite
 
       this.animation.play('idle');
     }
+    else if (isHealthIconFallback)
+    {
+      this.active = true;
+      this.animation.add('idle', [0], 10, true);
+      this.animation.add('confirm', [0], 10, false);
+      this.animation.add('confirm-hold', [0], 10, true);
+      this.animation.play('idle');
+    }
+  }
+
+  static function imageAssetExists(path:String):Bool
+  {
+    if (Assets.exists(path)) return true;
+    #if sys
+    if (sys.FileSystem.exists(path)) return true;
+    #end
+    return false;
   }
 }

@@ -2514,6 +2514,12 @@ class PlayState extends MusicBeatSubState
      */
   public function startConversation(conversationId:String):Void
   {
+    if (PlayStatePlaylist.shouldSkipStoryCutscenes(currentDifficulty))
+    {
+      onConversationComplete();
+      return;
+    }
+
     isInCutscene = true;
 
     currentConversation = ConversationRegistry.instance.fetchEntry(conversationId);

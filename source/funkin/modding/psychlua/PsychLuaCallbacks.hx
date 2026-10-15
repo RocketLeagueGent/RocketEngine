@@ -347,13 +347,17 @@ class PsychLuaCallbacks
       }
       else
       {
-        // Insert below the characters (inside the Stage group) like Psych inserts below boyfriend.
+        // Psych parity (getLowestCharacterGroup): insert below whichever character group renders first.
         var stage = state.currentStage;
         if (stage != null)
         {
-          var anchor:FlxSprite = cast stage.getBoyfriend();
-          var idx:Int = anchor != null ? stage.members.indexOf(anchor) : stage.members.length;
-          if (idx < 0) idx = stage.members.length;
+          var idx:Int = stage.members.length;
+          for (anchor in [stage.getGirlfriend(), stage.getBoyfriend(), stage.getDad()])
+          {
+            if (anchor == null) continue;
+            var pos:Int = stage.members.indexOf(anchor);
+            if (pos >= 0 && pos < idx) idx = pos;
+          }
           stage.insert(idx, cast obj);
         }
         else

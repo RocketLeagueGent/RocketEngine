@@ -39,6 +39,17 @@ class PlayStatePlaylist
   public static var campaignDifficulty:String = Constants.DEFAULT_DIFFICULTY;
 
   /**
+   * Story Mode cutscenes and dialogues only play on Erect/Nightmare;
+   * every other difficulty in Story Mode skips them. Freeplay is unaffected.
+   * @param difficulty The difficulty currently being played.
+   */
+  public static function shouldSkipStoryCutscenes(difficulty:String):Bool
+  {
+    if (!isStoryMode) return false;
+    return difficulty != 'erect' && difficulty != 'nightmare';
+  }
+
+  /**
    * Resets the playlist to its default state.
    */
   public static function reset():Void

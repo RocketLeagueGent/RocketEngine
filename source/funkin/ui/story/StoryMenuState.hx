@@ -252,6 +252,17 @@ class StoryMenuState extends MusicBeatState
     isLevelUnlocked = currentLevel == null ? false : currentLevel.isUnlocked();
   }
 
+  /**
+   * Difficulties the currently selected level offers, falling back to the default when none are known.
+   */
+  function getDifficultyList():Array<String>
+  {
+    if (currentLevel == null) return [Constants.DEFAULT_DIFFICULTY];
+
+    var difficulties:Array<String> = currentLevel.getDifficulties();
+    return difficulties.length > 0 ? difficulties : [Constants.DEFAULT_DIFFICULTY];
+  }
+
   function buildDifficultySprite(?diff:String):Void
   {
     if (diff == null) diff = currentDifficultyId;
@@ -465,6 +476,18 @@ class StoryMenuState extends MusicBeatState
 
     updateData();
 
+    var difficultyList:Array<String> = getDifficultyList();
+    if (!difficultyList.contains(currentDifficultyId))
+    {
+      var fallbackIndex:Int = difficultyList.indexOf(Constants.DEFAULT_DIFFICULTY);
+      currentDifficultyId = difficultyList[fallbackIndex < 0 ? 0 : fallbackIndex];
+      rememberedDifficulty = currentDifficultyId;
+      buildDifficultySprite();
+    }
+
+    leftDifficultyArrow.visible = difficultyList.length > 1;
+    rightDifficultyArrow.visible = difficultyList.length > 1;
+
     for (index in 0...levelTitles.members.length)
     {
       var item:LevelTitle = levelTitles.members[index];
@@ -487,9 +510,6 @@ class StoryMenuState extends MusicBeatState
     updateBackground(previousLevelId);
     updateProps();
 
-    // RocketEngine: the full difficulty list is always offered (see changeDifficulty),
-    // so there is nothing to drop when switching weeks — the selected difficulty sticks.
-
     refresh();
   }
 
@@ -499,13 +519,10 @@ class StoryMenuState extends MusicBeatState
    */
   function changeDifficulty(change:Int = 0):Void
   {
-    // RocketEngine: Story Mode always offers the full difficulty set, regardless of
-    // what the week's songs declare. Missing Erect/Nightmare (or even easy/normal/hard)
-    // charts are fabricated at play time by Song.ensureFallbackDifficulties(), so every
-    // combination stays playable.
-    var difficultyList:Array<String> = Constants.DEFAULT_DIFFICULTY_LIST_FULL;
+    var difficultyList:Array<String> = getDifficultyList();
     var currentIndex:Int = difficultyList.indexOf(currentDifficultyId);
     if (currentIndex < 0) currentIndex = difficultyList.indexOf(Constants.DEFAULT_DIFFICULTY);
+    if (currentIndex < 0) currentIndex = 0;
 
     currentIndex += change;
 
@@ -531,7 +548,7 @@ class StoryMenuState extends MusicBeatState
     if (hasChanged)
     {
       buildDifficultySprite();
-      FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
+      if (change != 0) FunkinSound.playOnce(Paths.sound('scrollMenu'), 0.4);
       // Disable the funny music thing for now.
       // funnyMusicThing();
     }

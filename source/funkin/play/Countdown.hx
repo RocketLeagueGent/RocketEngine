@@ -46,6 +46,35 @@ class Countdown
    */
   public static function performCountdown():Bool
   {
+    if (!startCountdownSequence()) return false;
+
+    PlayState.instance.isInCountdown = true;
+    Conductor.instance.update(PlayState.instance.startTimestamp + Conductor.instance.beatLengthMs * -5);
+    // Handle onBeatHit events manually
+    // @:privateAccess
+    // PlayState.instance.dispatchEvent(new SongTimeScriptEvent(SONG_BEAT_HIT, 0, 0));
+
+    return true;
+  }
+
+  /**
+   * Performs a countdown mid-song: plays the countdown graphics, sounds, and script events
+   * over the next five beats without touching the Conductor, so the song position keeps
+   * advancing normally.
+   * @returns `false` if the countdown was cancelled by a script.
+   */
+  public static function performMidSongCountdown():Bool
+  {
+    return startCountdownSequence();
+  }
+
+  /**
+   * Dispatches the countdown start event, stops any running countdown, and starts the
+   * five-beat countdown timer. Shared by `performCountdown` and `performMidSongCountdown`.
+   * @returns `false` if the countdown was cancelled by a script.
+   */
+  static function startCountdownSequence():Bool
+  {
     countdownStep = BEFORE;
     var cancelled:Bool = propagateCountdownEvent(countdownStep);
     if (cancelled)
@@ -55,12 +84,6 @@ class Countdown
 
     // Stop any existing countdown.
     stopCountdown();
-
-    PlayState.instance.isInCountdown = true;
-    Conductor.instance.update(PlayState.instance.startTimestamp + Conductor.instance.beatLengthMs * -5);
-    // Handle onBeatHit events manually
-    // @:privateAccess
-    // PlayState.instance.dispatchEvent(new SongTimeScriptEvent(SONG_BEAT_HIT, 0, 0));
 
     // The timer function gets called based on the beat of the song.
     countdownTimer = new FlxTimer();

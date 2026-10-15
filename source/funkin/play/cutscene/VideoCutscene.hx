@@ -6,6 +6,7 @@ import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import flixel.util.FlxSignal;
 import funkin.play.PlayState;
+import funkin.play.PlayStatePlaylist;
 #if html5
 import funkin.graphics.video.FlxVideo;
 #end
@@ -65,6 +66,12 @@ class VideoCutscene
   public static function play(filePath:String, ?cutsceneType:CutsceneType = STARTING):Void
   {
     if (PlayState.instance == null) return;
+
+    if (PlayStatePlaylist.shouldSkipStoryCutscenes(PlayState.instance.currentDifficulty))
+    {
+      onCutsceneFinish(cutsceneType);
+      return;
+    }
 
     #if FEATURE_VIDEO_PLAYBACK
     if (!openfl.Assets.exists(filePath))

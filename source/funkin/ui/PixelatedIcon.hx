@@ -11,10 +11,19 @@ class PixelatedIcon extends FunkinSprite
 {
   public var char:String;
 
+  /**
+   * Position the icon was constructed at, so the health icon fallback can be re-aligned
+   * without permanently drifting when switching between fallback and native icons.
+   */
+  final baseX:Float;
+  final baseY:Float;
+
   public function new(x:Float, y:Float)
   {
     super(x, y);
 
+    this.baseX = x;
+    this.baseY = y;
     this.char = '';
 
     this.makeGraphic(32, 32, 0x00000000);
@@ -94,17 +103,33 @@ class PixelatedIcon extends FunkinSprite
     this.visible = true;
     this.char = char; // if we went past this its safe to assume the icon exists so we can assign it
 
-    this.scale.x = this.scale.y = isHealthIconFallback ? 1 : 2;
-
-    // TODO: Move this to JSON later!! (This code pisses me off) - Abnormal
-    switch (char)
+    if (isHealthIconFallback)
     {
-      case 'parents-christmas':
-        this.origin.x = 140;
-      case 'sserafim-kazuha':
-        this.origin.x = 195;
-      default:
-        this.origin.x = 100;
+      final fallbackIconSize:Float = 100;
+      final fallbackOffsetX:Float = 100;
+      final fallbackOffsetY:Float = 25;
+
+      this.scale.x = this.scale.y = fallbackIconSize / Math.max(this.frameWidth, this.frameHeight);
+      this.origin.set(0, 0);
+      this.x = this.baseX - fallbackOffsetX;
+      this.y = this.baseY - fallbackOffsetY;
+    }
+    else
+    {
+      this.scale.x = this.scale.y = 2;
+      this.x = this.baseX;
+      this.y = this.baseY;
+
+      // TODO: Move this to JSON later!! (This code pisses me off) - Abnormal
+      switch (char)
+      {
+        case 'parents-christmas':
+          this.origin.x = 140;
+        case 'sserafim-kazuha':
+          this.origin.x = 195;
+        default:
+          this.origin.x = 100;
+      }
     }
 
     if (isAnimated)

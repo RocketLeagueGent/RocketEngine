@@ -149,6 +149,7 @@ class Save implements ConsoleClass
         gameplayInstakill: false,
         gameplayPractice: false,
         gameplayBotplay: false,
+        arrowHSV: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
         screenshot: {
           shouldHideMouse: true,
           fancyPreview: true,
@@ -1333,6 +1334,14 @@ typedef SaveDataOptions =
    * @default `false`
    */
   var gameplayBotplay:Bool;
+
+  /**
+   * Psych `arrowHSV`: per-direction note color offsets applied to the player's
+   * notes, hold notes, and receptors.
+   * Each entry is `[hue 0-180, saturation 0-255, value 0-255]`, all-zero means untouched.
+   * @default `[[0,0,0],[0,0,0],[0,0,0],[0,0,0]]`
+   */
+  var arrowHSV:Array<Array<Int>>;
 
   /**
    * Screenshot options

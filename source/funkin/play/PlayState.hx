@@ -824,6 +824,8 @@ class PlayState extends MusicBeatSubState
     // Strumlines
     final startingScrollSpeed:Float = GameplayModifiers.effectiveScrollSpeed(currentChart?.scrollSpeed ?? 1.0);
     playerStrumline = new Strumline(noteStyle, !isBotPlayMode, startingScrollSpeed);
+    playerStrumline.applyPlayerColors = true;
+    playerStrumline.refreshNoteColors();
     opponentStrumline = new Strumline(noteStyle, false, startingScrollSpeed);
 
     // Healthbar

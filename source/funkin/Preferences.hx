@@ -460,6 +460,29 @@ class Preferences
   }
 
   /**
+   * Per-direction note color offsets (Psych `arrowHSV`), applied to the player's
+   * notes, hold notes, and receptors.
+   * Each entry is `[hue 0-180, saturation 0-255, value 0-255]`.
+   * @default `[[0,0,0],[0,0,0],[0,0,0],[0,0,0]]`
+   */
+  public static var arrowHSV(get, set):Array<Array<Int>>;
+
+  static function get_arrowHSV():Array<Array<Int>>
+  {
+    var result:Null<Array<Array<Int>>> = Save?.instance?.options?.arrowHSV;
+    if (result == null || result.length < 4) return [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    return result;
+  }
+
+  static function set_arrowHSV(value:Array<Array<Int>>):Array<Array<Int>>
+  {
+    var save:Save = Save.instance;
+    save.options.arrowHSV = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * If enabled, the game will hide the mouse when taking a screenshot.
    * @default `true`
    */

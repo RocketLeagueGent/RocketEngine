@@ -3,6 +3,7 @@ package funkin.play.notes;
 import funkin.play.notes.notestyle.NoteStyle;
 import flixel.graphics.frames.FlxAtlasFrames;
 import funkin.graphics.FunkinSprite;
+import funkin.graphics.shaders.NoteColorShader;
 import funkin.play.notes.NoteSprite;
 
 /**
@@ -41,6 +42,12 @@ class StrumlineNote extends FunkinSprite
    * How long to continue the hold note animation after a note is pressed.
    */
   static final CONFIRM_HOLD_TIME:Float = 0.15;
+
+  /**
+   * Per-direction player note color offsets (Psych `arrowHSV`).
+   * Created lazily by `NoteColorManager` only when the player customized colors.
+   */
+  public var noteColorShader:Null<NoteColorShader> = null;
 
   /**
    * How long the hold note animation has been playing after a note is pressed.

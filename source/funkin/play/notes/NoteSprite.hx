@@ -5,6 +5,7 @@ import funkin.data.song.SongData.NoteParamData;
 import funkin.play.notes.notestyle.NoteStyle;
 import funkin.graphics.FunkinSprite;
 import funkin.graphics.shaders.HSVShader;
+import funkin.graphics.shaders.NoteColorShader;
 
 class NoteSprite extends FunkinSprite
 {
@@ -16,6 +17,12 @@ class NoteSprite extends FunkinSprite
   public var holdNoteSprite:SustainTrail;
 
   var hsvShader:HSVShader;
+
+  /**
+   * Per-direction player note color offsets (Psych `arrowHSV`).
+   * Created lazily by `NoteColorManager` only when the player customized colors.
+   */
+  public var noteColorShader:Null<NoteColorShader> = null;
 
   /**
    * The strum time at which the note should be hit, in milliseconds.

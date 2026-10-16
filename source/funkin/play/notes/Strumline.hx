@@ -83,6 +83,14 @@ class Strumline extends FlxSpriteGroup
   public var isPlayer:Bool;
 
   /**
+   * Whether this strumline should tint its notes, hold notes, and receptors with
+   * the player's saved per-direction note colors (Psych `arrowHSV`).
+   * Set by `PlayState` on the player strumline (independent of `isPlayer`,
+   * which is false during botplay).
+   */
+  public var applyPlayerColors:Bool = false;
+
+  /**
    * Usually you want to keep this as is, but if you are using a Strumline and
    * playing a sound that has it's own conductor, set this (LatencyState for example)
    */
@@ -1214,6 +1222,8 @@ class Strumline extends FlxSpriteGroup
       noteSprite.direction = note.getDirection();
       noteSprite.noteData = note;
 
+      if (applyPlayerColors) NoteColorManager.applyToNote(noteSprite, note.getDirection());
+
       noteSprite.x = this.x;
       noteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
       noteSprite.x -= (noteSprite.width - Strumline.STRUMLINE_SIZE) / 2; // Center it
@@ -1250,6 +1260,8 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.noteData = note;
       holdNoteSprite.strumTime = note.time;
       holdNoteSprite.noteDirection = note.getDirection();
+
+      if (applyPlayerColors) NoteColorManager.applyToHoldNote(holdNoteSprite, note.getDirection());
       holdNoteSprite.fullSustainLength = note.length;
       holdNoteSprite.sustainLength = note.length;
       holdNoteSprite.missedNote = false;
@@ -1269,6 +1281,19 @@ class Strumline extends FlxSpriteGroup
     }
 
     return holdNoteSprite;
+  }
+
+  /**
+   * Apply the player's saved note colors to the receptor arrows.
+   * Called by `PlayState` after creating the player strumline.
+   */
+  public function refreshNoteColors():Void
+  {
+    for (i in 0...KEY_COUNT)
+    {
+      var strum:Null<StrumlineNote> = this.strumlineNotes.members[i];
+      if (strum != null) NoteColorManager.applyToStrum(strum, i);
+    }
   }
 
   /**

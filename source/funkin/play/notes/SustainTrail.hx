@@ -2,6 +2,7 @@ package funkin.play.notes;
 
 import funkin.play.notes.notestyle.NoteStyle;
 import funkin.data.song.SongData.SongNoteData;
+import funkin.graphics.shaders.NoteColorShader;
 import funkin.mobile.ui.FunkinHitbox.FunkinHitboxControlSchemes;
 import flixel.FlxSprite;
 import flixel.graphics.FlxGraphic;
@@ -50,6 +51,12 @@ class SustainTrail extends FlxSprite
    * This is used to store the strum time, length, and other properties.
    */
   public var noteData:Null<SongNoteData>;
+
+  /**
+   * Per-direction player note color offsets (Psych `arrowHSV`).
+   * Created lazily by `NoteColorManager` only when the player customized colors.
+   */
+  public var noteColorShader:Null<NoteColorShader> = null;
 
   /**
    * Set this to `false` to disable scoring for this note.

@@ -169,6 +169,7 @@ class FreeplayState extends MusicBeatSubState
    *  An array of preview timers, so that we can prevent the timers from overlapping.
    */
   var previewTimers:Array<FlxTimer> = [];
+  var previewVoices:Array<FunkinSound> = [];
 
   /**
    * Bit of a utility var to get the currently displayed DifficultySprite
@@ -1807,8 +1808,8 @@ class FreeplayState extends MusicBeatSubState
       goBack();
     }
 
-    // SPACE is bound to ACCEPT globally, but in Freeplay it previews the song instead of confirming.
-    if (controls.ACCEPT_P && !FlxG.keys.justPressed.SPACE && uiStateMachine.canInteract())
+    // SPACE is bound to ACCEPT globally; confirm with it just like ENTER.
+    if (controls.ACCEPT_P && uiStateMachine.canInteract())
     {
       currentCapsule.onConfirm();
     }
@@ -3082,12 +3083,18 @@ class FreeplayState extends MusicBeatSubState
         onLoad: function()
         {
           FlxG.sound.music.fadeIn(2, 0, previewVolume);
+          startPreviewVoices(songDifficulty, previewVolume, previewSong?.id ?? '', instSuffix, daSongCapsule?.freeplayData?.previewStartTime ?? 0,
+            daSongCapsule?.freeplayData?.previewEndTime ?? 1);
 
           var fadeStart:Float = (FlxG.sound.music.length / Constants.MS_PER_SEC) - 2;
 
           previewTimers.push(new FlxTimer().start(fadeStart, function(_)
           {
             FlxG.sound.music.fadeOut(2, 0);
+            for (voice in previewVoices)
+            {
+              if (voice != null) voice.fadeOut(2, 0);
+            }
           }));
 
           previewTimers.push(new FlxTimer().start(FlxG.sound.music.length / Constants.MS_PER_SEC, function(_)
@@ -3103,6 +3110,45 @@ class FreeplayState extends MusicBeatSubState
     }
   }
 
+  /**
+   * Starts the voice preview layered over the partial instrumental.
+   * Embedded instrumentals are sliced to [start..end] percent of the song and report slice-relative
+   * time, so voices are seeded to the slice's absolute start position (startPct / (endPct - startPct) * slice length).
+   * Loose filesystem audio (Psych mods) ignores the slice range and plays from the beginning, so its offset stays zero.
+   */
+  function startPreviewVoices(diff:Null<SongDifficulty>, volume:Float, songId:String, instSuffix:String, startPct:Float, endPct:Float):Void
+  {
+    var target:Null<SongDifficulty> = diff;
+    if (target == null) return;
+
+    var isFilesystemAudio:Bool = false;
+    #if sys
+    if (songId != '')
+    {
+      var instPath:String = Paths.inst(songId, instSuffix);
+      isFilesystemAudio = !openfl.utils.Assets.exists(instPath) && funkin.util.FileUtil.fileExists(instPath);
+    }
+    #end
+
+    var offsetMs:Float = 0;
+    if (!isFilesystemAudio && FlxG.sound.music != null && endPct > startPct)
+    {
+      offsetMs = (startPct / (endPct - startPct)) * FlxG.sound.music.length;
+    }
+    var syncMs:Float = offsetMs + (FlxG.sound.music?.time ?? 0);
+
+    for (path in target.buildVoiceList())
+    {
+      var voice:Null<FunkinSound> = FunkinSound.load(path);
+      if (voice == null) continue;
+      voice.volume = 0.0;
+      voice.play();
+      voice.time = syncMs;
+      voice.fadeIn(2, 0, volume);
+      previewVoices.push(voice);
+    }
+  }
+
   public function clearPreviews()
   {
     for (timer in previewTimers)
@@ -3111,6 +3157,13 @@ class FreeplayState extends MusicBeatSubState
     }
 
     previewTimers = [];
+
+    for (voice in previewVoices)
+    {
+      if (voice != null) voice.stop();
+    }
+
+    previewVoices = [];
   }
 
   public function switchBackingImage(?freeplaySongData:FreeplaySongData):Void

@@ -2477,6 +2477,7 @@ class PlayState extends MusicBeatSubState
       }
     }
 
+
     playerStrumline.applyNoteData(playerNoteData);
     opponentStrumline.applyNoteData(opponentNoteData);
   }

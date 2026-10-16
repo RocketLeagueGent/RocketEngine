@@ -95,6 +95,11 @@ typedef LegacyNoteSection =
    */
   public var sectionNotes:Array<LegacyNote>;
 
+  /**
+   * Psych: when true, this section's opponent-side notes are sung by GF instead of the opponent.
+   */
+  public var ?gfSection:Bool;
+
   public var ?typeOfSection:Int;
   public var ?lengthInSteps:Int;
   // BPM changes

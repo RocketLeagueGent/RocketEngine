@@ -5,6 +5,7 @@ import funkin.modding.events.ScriptEvent;
 import funkin.data.character.CharacterData;
 import funkin.data.character.CharacterData.CharacterDataParser;
 import funkin.data.character.CharacterData.CharacterRenderType;
+import funkin.data.song.importer.FNFLegacyImporter;
 import funkin.play.stage.Bopper;
 import funkin.play.notes.NoteDirection;
 import funkin.play.notes.notekind.NoteKind;
@@ -553,6 +554,7 @@ class BaseCharacter extends Bopper
     // If another script cancelled the event, don't do anything.
     if (event.eventCanceled) return;
     curNoteKind = NoteKindManager.getNoteKind(event.note.noteData.kind);
+    var isGfSectionNote:Bool = event.note.noteData.kind == FNFLegacyImporter.PSYCH_GF_SECTION_KIND;
 
     if (event.note.noteData.getMustHitNote() && characterType == BF)
     {
@@ -570,7 +572,23 @@ class BaseCharacter extends Bopper
         holdTimer = 0;
       }
     }
-    else if (!event.note.noteData.getMustHitNote() && characterType == DAD)
+    else if (!event.note.noteData.getMustHitNote() && characterType == DAD && !isGfSectionNote)
+    {
+      if (curNoteKind != null)
+      {
+        if (!curNoteKind.noanim)
+        {
+          this.playSingAnimation(event.note.noteData.getDirection(), false, curNoteKind?.suffix);
+          holdTimer = 0;
+        }
+      }
+      else
+      {
+        this.playSingAnimation(event.note.noteData.getDirection(), false);
+        holdTimer = 0;
+      }
+    }
+    else if (!event.note.noteData.getMustHitNote() && characterType == GF && isGfSectionNote)
     {
       if (curNoteKind != null)
       {

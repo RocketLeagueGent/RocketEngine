@@ -743,6 +743,7 @@ class PsychModHandler
       if (!meta.songs.contains(songId)) meta.songs.push(songId);
       if (!chartDirs.exists(songId)) chartDirs.set(songId, chartPath);
       registerSong(songId, modPath);
+      if (!audioDirs.exists(songId)) aliasAudioFromChart(songId, chartPath);
 
       var dataScripts:Array<String> = songScripts.exists(songId) ? songScripts.get(songId) : [];
       for (file in safeReadDir(chartPath))
@@ -832,6 +833,32 @@ class PsychModHandler
       if (lc == '$lcId.json' || lc.startsWith('$lcId-')) return true;
     }
     return false;
+  }
+
+  /**
+   * Point a chart's song id at its audio folder when that folder is named by the chart's
+   * inner `song` display name instead of the chart folder name (Psych resolves audio via
+   * `SONG.song`, so both names are in use across mods).
+   */
+  static function aliasAudioFromChart(songId:String, chartPath:String):Void
+  {
+    for (file in safeReadDir(chartPath))
+    {
+      if (!file.toLowerCase().endsWith('.json')) continue;
+      var json:Null<Dynamic> = safeReadJson('$chartPath/$file');
+      if (json == null) continue;
+      var inner:Null<Dynamic> = Reflect.field(json, 'song');
+      var name:Null<String> = null;
+      if (Std.isOfType(inner, String)) name = inner;
+      else if (inner != null) name = Reflect.field(inner, 'song');
+      if (name == null) continue;
+      var dir:Null<String> = audioDirs.get(normalizeId(name));
+      if (dir != null)
+      {
+        audioDirs.set(songId, dir);
+        return;
+      }
+    }
   }
 
   static function findAudio(songId:String, prefix:String):Null<String>

@@ -12,6 +12,12 @@ import funkin.data.song.importer.FNFLegacyData.LegacyNoteSection;
 @:nullSafety
 class FNFLegacyImporter
 {
+  /**
+   * Note kind stamped onto Psych `gfSection` notes so GF sings them instead of the opponent.
+   * Unknown to NoteKindManager, so visuals and hit behavior fall back to defaults.
+   */
+  public static final PSYCH_GF_SECTION_KIND:String = 'psych-gf';
+
   public static function parseLegacyDataRaw(input:String, fileName:String = 'raw'):Null<FNFLegacyData>
   {
     var parser = new json2object.JsonParser<FNFLegacyData>();
@@ -74,9 +80,11 @@ class FNFLegacyImporter
 
     var songChartData:SongChartData = new SongChartData([difficulty => 1.0], [], [difficulty => []]);
 
-    // Psych 1.0.4 ("psych_v1") charts bake the side into the note data value (0-3 = player,
-    // 4-7 = opponent) and ignore mustHitSection for note sides; older charts flip per section.
-    var absoluteNoteSides:Bool = songData.song?.format == 'psych_v1';
+    // Psych 1.0.4 ("psych_v1", "psych_v1_convert") charts bake the side into the note data value
+    // (0-3 = player, 4-7 = opponent) and ignore mustHitSection for note sides; older charts flip
+    // per section.
+    var format:Null<String> = songData.song?.format;
+    var absoluteNoteSides:Bool = format != null && format.startsWith('psych_v1');
 
     if (songData.song?.notes != null)
     {
@@ -219,6 +227,7 @@ class FNFLegacyImporter
     for (section in input)
     {
       var mustHitSection = section.mustHitSection ?? false;
+      var gfSection:Bool = section.gfSection ?? false;
       for (note in section.sectionNotes)
       {
         // Handle the dumb logic for mustHitSection.
@@ -239,7 +248,9 @@ class FNFLegacyImporter
           }
         }
 
-        result.push(new SongNoteData(note.time, noteData, note.length, note.getKind()));
+        var kind:String = note.getKind();
+        if (gfSection && kind == '') kind = PSYCH_GF_SECTION_KIND;
+        result.push(new SongNoteData(note.time, noteData, note.length, kind));
       }
     }
 

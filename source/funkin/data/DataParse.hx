@@ -257,6 +257,8 @@ class DataParse
               result.changeBPM = Tools.getValue(field.value);
             case 'bpm':
               result.bpm = Tools.getValue(field.value);
+            case 'gfSection':
+              result.gfSection = Tools.getValue(field.value);
           }
         }
         return result;

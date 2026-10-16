@@ -11,19 +11,10 @@ class PixelatedIcon extends FunkinSprite
 {
   public var char:String;
 
-  /**
-   * Position the icon was constructed at, so the health icon fallback can be re-aligned
-   * without permanently drifting when switching between fallback and native icons.
-   */
-  final baseX:Float;
-  final baseY:Float;
-
   public function new(x:Float, y:Float)
   {
     super(x, y);
 
-    this.baseX = x;
-    this.baseY = y;
     this.char = '';
 
     this.makeGraphic(32, 32, 0x00000000);
@@ -111,14 +102,13 @@ class PixelatedIcon extends FunkinSprite
 
       this.scale.x = this.scale.y = fallbackIconSize / Math.max(this.frameWidth, this.frameHeight);
       this.origin.set(0, 0);
-      this.x = this.baseX - fallbackOffsetX;
-      this.y = this.baseY - fallbackOffsetY;
+      this.offset.set(fallbackOffsetX, fallbackOffsetY);
     }
     else
     {
       this.scale.x = this.scale.y = 2;
-      this.x = this.baseX;
-      this.y = this.baseY;
+      this.offset.set(0, 0);
+      this.centerOrigin();
 
       // TODO: Move this to JSON later!! (This code pisses me off) - Abnormal
       switch (char)

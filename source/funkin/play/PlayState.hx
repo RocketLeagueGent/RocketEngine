@@ -2671,12 +2671,21 @@ class PlayState extends MusicBeatSubState
   /**
      * Updates the position and contents of the score display.
      */
+  /**
+   * Cached score text; rebuilt only when the score changes (per-frame string
+   * building + FlxBitmapText relayout was per-frame GC + render waste).
+   */
+  var scoreTextCache:Null<String> = null;
+
   function updateScoreText():Void
   {
     // TODO: Add functionality for modules to update the score text.
     final SHOW_DECIMALS:Bool = false;
     final COMMA_SEPARATED:Bool = true;
-    scoreText.text = 'Score: ${FlxStringUtil.formatMoney(songScore, SHOW_DECIMALS, COMMA_SEPARATED)}';
+    var newText:String = 'Score: ${FlxStringUtil.formatMoney(songScore, SHOW_DECIMALS, COMMA_SEPARATED)}';
+    if (newText == scoreTextCache) return;
+    scoreTextCache = newText;
+    scoreText.text = newText;
   }
 
   /**
@@ -2686,6 +2695,8 @@ class PlayState extends MusicBeatSubState
    * Updates the Psych-style song time text.
    * Displays the time REMAINING, counting down to "0:00" (text only, no bar).
    */
+  var timeTextCache:Int = -1;
+
   function updateTimeText():Void
   {
     if (timeTxt == null) return;
@@ -2697,8 +2708,9 @@ class PlayState extends MusicBeatSubState
     final remainingMs:Float = maxMs > 0 ? Math.max(0, maxMs - elapsedMs) : elapsedMs;
 
     final secondsTotal:Int = Math.floor(remainingMs / 1000);
-    final newText:String = FlxStringUtil.formatTime(secondsTotal, false);
-    if (newText != timeTxt.text) timeTxt.text = newText;
+    if (secondsTotal == timeTextCache) return;
+    timeTextCache = secondsTotal;
+    timeTxt.text = FlxStringUtil.formatTime(secondsTotal, false);
   }
 
   function updateHealthBar():Void

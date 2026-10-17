@@ -61,7 +61,18 @@ class GRhythmUtil
   }
 
   /**
+   * Reused result object for `processWindow`.
+   * Zero-allocation on the hot path: this runs for every alive note every frame,
+   * so per-call struct allocation shows up as GC stutter at high framerates.
+   */
+  static final _windowRes:HitWindowRes = {botplayHit: false, cont: false};
+
+  /**
    * Process the hit window for a note.
+   *
+   * NOTE: The returned object is a reused static instance — read it immediately,
+   * do not store a reference to it.
+   *
    * @param note The note to process.
    * @param isControlled True if the note is controlled by the player, false otherwise.
    * @return A HitWindowRes object containing the result of the hit window check.
@@ -70,15 +81,16 @@ class GRhythmUtil
   {
     if (inUseConductor == null) inUseConductor = Conductor.instance;
 
-    var window:HitWindow = getHitWindow(note);
+    var windowStart:Float = note.strumTime - Constants.HIT_WINDOW_MS;
+    var windowCenter:Float = note.strumTime;
+    var windowEnd:Float = note.strumTime + Constants.HIT_WINDOW_MS;
 
-    var windowStart:Float = window.start;
-    var windowCenter:Float = window.center;
-    var windowEnd:Float = window.end;
+    _windowRes.botplayHit = false;
+    _windowRes.cont = false;
 
     if (note.hasMissed || note.hasBeenHit)
     {
-      return {botplayHit: false, cont: false};
+      return _windowRes;
     }
 
     // Check if we're not being controlled (ie, botplay/opponent).
@@ -89,7 +101,9 @@ class GRhythmUtil
     if (!isControlled && inUseConductor.songPosition >= windowCenter)
     {
       note.tooEarly = false;
-      return {botplayHit: true, cont: true};
+      _windowRes.botplayHit = true;
+      _windowRes.cont = true;
+      return _windowRes;
     }
 
     // Treat notes as not in window if they are greater or less than the hit window
@@ -99,7 +113,8 @@ class GRhythmUtil
       note.hasMissed = true;
       note.mayHit = false;
       if (note.holdNoteSprite != null) note.holdNoteSprite.missedNote = true;
-      return {botplayHit: false, cont: true};
+      _windowRes.cont = true;
+      return _windowRes;
     }
 
     if (note.holdNoteSprite != null) note.holdNoteSprite.missedNote = false;
@@ -109,14 +124,16 @@ class GRhythmUtil
       note.tooEarly = false;
       note.hasMissed = false;
       note.mayHit = true;
-      return {botplayHit: false, cont: true};
+      _windowRes.cont = true;
+      return _windowRes;
     }
 
     note.tooEarly = true;
     note.mayHit = false;
     note.hasMissed = false;
+    _windowRes.cont = true;
 
-    return {botplayHit: false, cont: true};
+    return _windowRes;
   }
 
   /**

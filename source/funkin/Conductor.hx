@@ -96,6 +96,13 @@ class Conductor
   var timeChanges:Array<SongTimeChange> = [];
 
   /**
+   * Cumulative measure time at the START of each time change (parallel to `timeChanges`).
+   * Precomputed by `mapTimeChanges` so `getTimeInMeasures` is a binary search + one
+   * segment instead of re-walking every time change every frame.
+   */
+  var timeChangeCumulativeMeasures:Array<Float> = [];
+
+  /**
    * The most recent time change for the current song position.
    */
   public var currentTimeChange(default, null):Null<SongTimeChange>;
@@ -128,12 +135,23 @@ class Conductor
     @:privateAccess
     if (PlayState.instance != null && PlayState.instance.startingSong)
     {
-      for (i in 0...timeChanges.length)
+      var lo:Int = 0;
+      var hi:Int = timeChanges.length - 1;
+      var found:Int = 0;
+      while (lo <= hi)
       {
-        if (PlayState.instance.startTimestamp >= timeChanges[i].timeStamp) currentTimeChange = timeChanges[i];
-
-        if (PlayState.instance.startTimestamp < timeChanges[i].timeStamp) break;
+        var mid:Int = (lo + hi) >> 1;
+        if (PlayState.instance.startTimestamp >= timeChanges[mid].timeStamp)
+        {
+          found = mid;
+          lo = mid + 1;
+        }
+        else
+        {
+          hi = mid - 1;
+        }
       }
+      currentTimeChange = timeChanges[found];
     }
 
     return currentTimeChange.bpm;
@@ -452,12 +470,23 @@ class Conductor
     currentTimeChange = timeChanges[0];
     if (this.songPosition > 0.0)
     {
-      for (i in 0...timeChanges.length)
+      var lo:Int = 0;
+      var hi:Int = timeChanges.length - 1;
+      var found:Int = 0;
+      while (lo <= hi)
       {
-        if (this.songPosition >= timeChanges[i].timeStamp) currentTimeChange = timeChanges[i];
-
-        if (this.songPosition < timeChanges[i].timeStamp) break;
+        var mid:Int = (lo + hi) >> 1;
+        if (timeChanges[mid].timeStamp <= this.songPosition)
+        {
+          found = mid;
+          lo = mid + 1;
+        }
+        else
+        {
+          hi = mid - 1;
+        }
       }
+      currentTimeChange = timeChanges[found];
     }
 
     if (currentTimeChange == null && bpmOverride == null && FlxG.sound.music != null)
@@ -582,6 +611,22 @@ class Conductor
       timeChanges.push(songTimeChange);
     }
 
+    // Precompute measure time at the start of each time change (parallel array),
+    // so per-frame measure lookup is a binary search instead of a full re-walk.
+    timeChangeCumulativeMeasures = [];
+    var cumulative:Float = 0.0;
+    for (j in 0...timeChanges.length)
+    {
+      timeChangeCumulativeMeasures.push(cumulative);
+      if (j < timeChanges.length - 1)
+      {
+        var segStepLengthMs:Float = (((Constants.SECS_PER_MIN / timeChanges[j].bpm) * Constants.MS_PER_SEC)
+          * (4 / timeChanges[j].timeSignatureDen)) / Constants.STEPS_PER_BEAT;
+        var segStepsPerMeasure:Int = timeChanges[j].timeSignatureNum * Constants.STEPS_PER_BEAT;
+        cumulative += (timeChanges[j + 1].timeStamp - timeChanges[j].timeStamp) / segStepLengthMs / segStepsPerMeasure;
+      }
+    }
+
     if (timeChanges.length == 1)
     {
       log('Done mapping single time change to ${timeChanges[0].bpm} BPM');
@@ -611,39 +656,32 @@ class Conductor
       // Assume a constant BPM equal to the forced value.
       return ms / stepLengthMs / stepsPerMeasure;
     }
-    else
+
+    ms = ms < 0 ? 0 : ms;
+
+    // Binary search for the last time change at or before ms.
+    var lo:Int = 0;
+    var hi:Int = timeChanges.length - 1;
+    var found:Int = 0;
+    while (lo <= hi)
     {
-      var resultMeasureTime:Float = 0;
-      ms = ms < 0 ? 0 : ms;
-
-      var lastTimeChange:SongTimeChange = timeChanges[0];
-      var i:Int = -1;
-      for (timeChange in timeChanges)
+      var mid:Int = (lo + hi) >> 1;
+      if (timeChanges[mid].timeStamp <= ms)
       {
-        if (ms >= timeChange.timeStamp)
-        {
-          // We do NOT want to add the current time change's MEASURE LENGTH to the result, same for if we're inside the song's last time change.
-          if (ms < timeChange.timeStamp || i == timeChanges.length - 1)
-          {
-            // However, we still want this for the ending calculation.
-            lastTimeChange = timeChange;
-            break;
-          }
-          var currentStepLengthMs:Float = (((Constants.SECS_PER_MIN / lastTimeChange.bpm) * Constants.MS_PER_SEC) * (4 / lastTimeChange.timeSignatureDen)) / Constants.STEPS_PER_BEAT;
-          var currentStepsPerMeasure:Int = lastTimeChange.timeSignatureNum * Constants.STEPS_PER_BEAT;
-          resultMeasureTime += (timeChange.timeStamp - lastTimeChange.timeStamp) / currentStepLengthMs / currentStepsPerMeasure;
-          lastTimeChange = timeChange;
-        }
-        i++;
+        found = mid;
+        lo = mid + 1;
       }
-
-      var remainingStepLengthMs:Float = (((Constants.SECS_PER_MIN / lastTimeChange.bpm) * Constants.MS_PER_SEC) * (4 / lastTimeChange.timeSignatureDen)) / Constants.STEPS_PER_BEAT;
-      var remainingStepsPerMeasure:Int = lastTimeChange.timeSignatureNum * Constants.STEPS_PER_BEAT;
-      var remainingFractionalMeasure:Float = (ms - lastTimeChange.timeStamp) / remainingStepLengthMs / remainingStepsPerMeasure;
-      resultMeasureTime += remainingFractionalMeasure;
-
-      return resultMeasureTime;
+      else
+      {
+        hi = mid - 1;
+      }
     }
+
+    var lastTimeChange:SongTimeChange = timeChanges[found];
+    var lastStepLengthMs:Float = (((Constants.SECS_PER_MIN / lastTimeChange.bpm) * Constants.MS_PER_SEC)
+      * (4 / lastTimeChange.timeSignatureDen)) / Constants.STEPS_PER_BEAT;
+    var lastStepsPerMeasure:Int = lastTimeChange.timeSignatureNum * Constants.STEPS_PER_BEAT;
+    return timeChangeCumulativeMeasures[found] + (ms - lastTimeChange.timeStamp) / lastStepLengthMs / lastStepsPerMeasure;
   }
 
   /**

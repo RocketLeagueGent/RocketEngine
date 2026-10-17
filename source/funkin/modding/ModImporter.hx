@@ -5,6 +5,7 @@ import haxe.io.Path;
 import haxe.zip.Entry;
 import sys.FileSystem;
 import sys.io.File;
+import funkin.save.Save;
 import funkin.util.FileUtil;
 #end
 
@@ -116,8 +117,10 @@ class ModImporter
       var target:String = uniqueTargetPath(modFolder, sanitizeFolderName(suggestedName));
       try
       {
+        var folderName:String = Path.withoutDirectory(target);
         extractEntries(entries, root, target);
-        imported.push(Path.withoutDirectory(target));
+        enableImportedMod(folderName);
+        imported.push(folderName);
       }
       catch (e:Dynamic)
       {
@@ -127,6 +130,28 @@ class ModImporter
 
     trace('ModImporter: imported ${imported.length} mod(s) from $zipPath into $modFolder: $imported');
     return {success: true, modNames: imported, error: null};
+    #end
+  }
+
+  /**
+   * Make an imported mod active on the next launch: V-Slice mods join the
+   * saved enabled list, Psych mods get an explicit enabled entry in modsList.txt.
+   */
+  static function enableImportedMod(folderName:String):Void
+  {
+    #if sys
+    if (FileSystem.exists('${PolymodHandler.getModFolder()}/$folderName/_polymod_meta.json'))
+    {
+      var dirs:Array<String> = Save.instance.enabledModDirs.value.copy();
+      if (!dirs.contains(folderName))
+      {
+        dirs.push(folderName);
+        Save.instance.enabledModDirs.value = dirs;
+        Save.instance.flush();
+      }
+    }
+    else
+      PsychModHandler.setModEnabled(folderName, true);
     #end
   }
 

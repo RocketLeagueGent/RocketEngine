@@ -146,7 +146,17 @@ class PolymodHandler
     createModRoot();
     #end
     trace('Initializing Polymod (using configured mods)...');
-    loadModsByDir(Save.instance.enabledModDirs.value);
+    var configured:Array<String> = Save.instance.enabledModDirs.value;
+    if (configured.length == 0)
+    {
+      // No list configured yet (fresh save): enable every installed mod and
+      // persist that snapshot so the mods menu starts from reality.
+      configured = getAllModDirs();
+      Save.instance.enabledModDirs.value = configured;
+      Save.instance.flush();
+      trace('Seeded enabledModDirs with ${configured.length} mod(s).');
+    }
+    loadModsByDir(configured);
   }
 
   /**
@@ -614,8 +624,7 @@ class PolymodHandler
 
     // Forcibly reload Polymod so it finds any new files.
     // This will also register all scripts.
-    // TODO: Replace this with loadEnabledMods().
-    funkin.modding.PolymodHandler.loadAllMods();
+    funkin.modding.PolymodHandler.loadEnabledMods();
 
     // Re-scan Psych Engine mod folders so newly added/removed mods are indexed.
     funkin.modding.PsychModHandler.scanMods();

@@ -68,9 +68,8 @@ class Main extends Sprite
     // You can remove this line if you want to read debug messages.
     openfl.utils._internal.Log.level = openfl.utils._internal.Log.LogLevel.INFO;
 
-    // Load mods to override assets.
-    // TODO: Replace with loadEnabledMods() once the user can configure the mod list.
-    funkin.modding.PolymodHandler.loadAllMods();
+    // Load the user's enabled mod list (seeded with every installed mod on first run).
+    funkin.modding.PolymodHandler.loadEnabledMods();
 
     // Also index Psych Engine format mods (folders without a Polymod manifest).
     funkin.modding.PsychModHandler.scanMods();

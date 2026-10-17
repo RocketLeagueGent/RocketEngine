@@ -46,6 +46,16 @@ typedef PsychModMetadata =
 }
 
 /**
+ * One line of Psych's `mods/modsList.txt`: the mod folder name plus whether
+ * it is enabled. Disabled entries are stored on disk with a `;` prefix.
+ */
+typedef ModsListEntry =
+{
+  var name:String;
+  var enabled:Bool;
+}
+
+/**
  * Discovers and indexes Psych Engine 1.0.x mods living in the same mods folder as
  * V-Slice mods, so Psych content can be surfaced (Freeplay songs, characters, stages)
  * without going through Polymod, which cannot load folders that lack a manifest.
@@ -100,6 +110,88 @@ class PsychModHandler
   /** Companion stage scripts: `stages/<stageId>.lua`, keyed by normalized stage id. */
   public static var stageScripts:Map<String, Array<String>> = [];
 
+  /** Path of Psych's `modsList.txt` inside the primary mods root. */
+  static function modsListPath():String
+  {
+    return '${PolymodHandler.getModFolder()}/modsList.txt';
+  }
+
+  /**
+   * Read `mods/modsList.txt` in Psych's format: one folder name per line,
+   * disabled mods prefixed with `;`. A missing file yields an empty list
+   * (every installed mod counts as enabled).
+   */
+  public static function readModsList():Array<ModsListEntry>
+  {
+    #if sys
+    try
+    {
+      var path:String = modsListPath();
+      if (!safeFileExists(path)) return [];
+
+      var result:Array<ModsListEntry> = [];
+      for (rawLine in sys.io.File.getContent(path).split('\n'))
+      {
+        var line:String = rawLine.trim();
+        if (line.length == 0) continue;
+        if (line.startsWith(';'))
+        {
+          var disabledName:String = line.substr(1).trim();
+          if (disabledName.length > 0) result.push({name: disabledName, enabled: false});
+        }
+        else
+          result.push({name: line, enabled: true});
+      }
+      return result;
+    }
+    catch (e:Dynamic)
+    {
+      return [];
+    }
+    #else
+    return [];
+    #end
+  }
+
+  /**
+   * Rewrite `mods/modsList.txt` from the given entries (Psych's on-disk format).
+   */
+  public static function writeModsList(entries:Array<ModsListEntry>):Void
+  {
+    #if sys
+    try
+    {
+      FileUtil.createDirIfNotExists(PolymodHandler.getModFolder());
+      var lines:Array<String> = [for (entry in entries) entry.enabled ? entry.name : ';${entry.name}'];
+      sys.io.File.saveContent(modsListPath(), lines.join('\n') + '\n');
+    }
+    catch (e:Dynamic)
+    {
+      trace('PsychModHandler: failed to write modsList.txt: $e');
+    }
+    #end
+  }
+
+  /**
+   * Enable or disable a Psych mod by folder name, persisting `modsList.txt`.
+   * Unknown folders are appended so newly imported mods become explicit entries.
+   */
+  public static function setModEnabled(folderName:String, enabled:Bool):Void
+  {
+    var entries:Array<ModsListEntry> = readModsList();
+    var found:Bool = false;
+    for (entry in entries)
+    {
+      if (entry.name == folderName)
+      {
+        entry.enabled = enabled;
+        found = true;
+      }
+    }
+    if (!found) entries.push({name: folderName, enabled: enabled});
+    writeModsList(entries);
+  }
+
   /**
    * Scan the mods folder(s) for Psych Engine format mods.
    * Safe to call multiple times (e.g. on hot reload); replaces the previous index.
@@ -117,6 +209,18 @@ class PsychModHandler
     globalScripts = [];
     stageScripts = [];
 
+    // Psych's modsList.txt: disabled mods are skipped; enabled order = precedence.
+    var listPos:Map<String, Int> = [];
+    var disabled:Map<String, Bool> = [];
+    var modsList:Array<ModsListEntry> = readModsList();
+    for (i in 0...modsList.length)
+    {
+      var listEntry:ModsListEntry = modsList[i];
+      if (!listEntry.enabled) disabled.set(listEntry.name, true);
+      else if (!listPos.exists(listEntry.name)) listPos.set(listEntry.name, i);
+    }
+
+    var candidates:Array<{name:String, path:String, order:Int}> = [];
     for (root in getModRoots())
     {
       for (entry in safeReadDir(root))
@@ -124,14 +228,26 @@ class PsychModHandler
         var modPath:String = '$root/$entry';
         if (!safeIsDirectory(modPath)) continue;
         if (IGNORED_FOLDERS.contains(entry.toLowerCase())) continue;
+        if (disabled.exists(entry)) continue;
 
         // V-Slice mods carry a Polymod manifest; those belong to Polymod, not us.
         if (safeFileExists('$modPath/_polymod_meta.json')) continue;
         if (!looksLikePsychMod(modPath)) continue;
 
-        var meta:Null<PsychModMetadata> = indexMod(entry, modPath);
-        if (meta != null) loadedMods.push(meta);
+        candidates.push({name: entry, path: modPath, order: listPos.exists(entry) ? listPos.get(entry) : 0x3FFFFFFF});
       }
+    }
+
+    candidates.sort(function(a:{name:String, path:String, order:Int}, b:{name:String, path:String, order:Int}):Int
+    {
+      if (a.order != b.order) return a.order - b.order;
+      return a.name < b.name ? -1 : 1;
+    });
+
+    for (candidate in candidates)
+    {
+      var meta:Null<PsychModMetadata> = indexMod(candidate.name, candidate.path);
+      if (meta != null) loadedMods.push(meta);
     }
 
     trace('PsychModHandler: indexed ${loadedMods.length} Psych mod(s) with ${allSongIds.length} song(s), '

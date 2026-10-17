@@ -75,6 +75,9 @@ class OptionsState extends MusicBeatState
     #if FEATURE_LAG_ADJUSTMENT
     var offsets:OffsetMenu = optionsCodex.addPage(Offsets, new OffsetMenu());
     #end
+    #if desktop
+    var mods:ModMenu = optionsCodex.addPage(Mods, new ModMenu());
+    #end
     var saveData:SaveDataMenu = optionsCodex.addPage(SaveData, new SaveDataMenu());
 
     options.addSaveDataOptionsItem(saveData);
@@ -88,6 +91,9 @@ class OptionsState extends MusicBeatState
       colors.onExit.add(optionsCodex.switchPage.bind(Options));
       #if FEATURE_LAG_ADJUSTMENT
       offsets.onExit.add(exitOffsets);
+      #end
+      #if desktop
+      mods.onExit.add(optionsCodex.switchPage.bind(Options));
       #end
       saveData.onExit.add(optionsCodex.switchPage.bind(Options));
     }
@@ -207,6 +213,9 @@ class OptionsMenu extends Page<OptionsMenuPageName>
         switchToOffsets();
       }
     });
+    #end
+    #if desktop
+    createItem('MODS', function() codex.switchPage(Mods));
     #end
     #if FEATURE_MOBILE_IAP
     createItem('RESTORE PURCHASES', function()

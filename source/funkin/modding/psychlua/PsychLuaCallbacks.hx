@@ -721,6 +721,61 @@ class PsychLuaCallbacks
     {
       PsychLuaHandler.cancelTween(tag != null ? tag.replace('.', '') : '');
     });
+
+    registerNoteTweens(lua);
+  }
+
+  /**
+   * Psych `noteTweenX/Y/Angle/Alpha`: tween a receptor strum by flat index —
+   * opponent strums 0-3, player strums 4-7, wrapped (Psych's `strumLineNotes` order).
+   */
+  static function registerNoteTweens(lua:State):Void
+  {
+    Lua_helper.add_callback(lua, 'noteTweenX', function(tag:String, note:Int, value:Float, duration:Float,
+        ?ease:String = 'linear'):String
+    {
+      return noteTween(tag, note, {x: value}, duration, ease);
+    });
+
+    Lua_helper.add_callback(lua, 'noteTweenY', function(tag:String, note:Int, value:Float, duration:Float,
+        ?ease:String = 'linear'):String
+    {
+      return noteTween(tag, note, {y: value}, duration, ease);
+    });
+
+    Lua_helper.add_callback(lua, 'noteTweenAngle', function(tag:String, note:Int, value:Float, duration:Float,
+        ?ease:String = 'linear'):String
+    {
+      return noteTween(tag, note, {angle: value}, duration, ease);
+    });
+
+    Lua_helper.add_callback(lua, 'noteTweenAlpha', function(tag:String, note:Int, value:Float, duration:Float,
+        ?ease:String = 'linear'):String
+    {
+      return noteTween(tag, note, {alpha: value}, duration, ease);
+    });
+  }
+
+  static function noteTween(tag:String, noteIndex:Int, values:Dynamic, duration:Float, ease:String):String
+  {
+    var target:Null<StrumlineNote> = resolveStrumNote(noteIndex);
+    if (target == null)
+    {
+      trace('[PsychLua] noteTween: strum $noteIndex doesn\'t exist!');
+      return '';
+    }
+    return startTweenOnTarget(tag, target, values, duration, ease);
+  }
+
+  /** Flat strum index -> receptor: opponent 0-3, player 4-7, wrapped mod 8 (Psych 1.0.4). */
+  static function resolveStrumNote(index:Int):Null<StrumlineNote>
+  {
+    var instance:Null<PlayState> = PlayState.instance;
+    if (instance == null) return null;
+    var wrapped:Int = ((index % 8) + 8) % 8;
+    var strumline = wrapped < 4 ? instance.opponentStrumline : instance.playerStrumline;
+    if (strumline == null || strumline.strumlineNotes == null || strumline.strumlineNotes.members == null) return null;
+    return strumline.strumlineNotes.members[wrapped % 4];
   }
 
   // ==========================================================================
@@ -829,7 +884,6 @@ class PsychLuaCallbacks
   static function startTween(script:LuaScript, tag:String, object:String, values:Dynamic, duration:Float,
       ease:String):Void
   {
-    tag = tag != null ? tag.replace('.', '') : '';
     var target:Dynamic = resolveCallableObject(script, object);
     if (target == null)
     {
@@ -837,6 +891,13 @@ class PsychLuaCallbacks
       return;
     }
 
+    startTweenOnTarget(tag, target, values, duration, ease);
+  }
+
+  /** Shared tween core: cancel any same-tag tween, start a new one, fire onTweenCompleted(tag). */
+  static function startTweenOnTarget(tag:String, target:Dynamic, values:Dynamic, duration:Float, ease:String):String
+  {
+    tag = tag != null ? tag.replace('.', '') : '';
     PsychLuaHandler.cancelTween(tag);
     var tween:FlxTween = FlxTween.tween(target, values, duration,
       {
@@ -848,6 +909,7 @@ class PsychLuaCallbacks
         }
       });
     PsychLuaHandler.tweenMap.set(tag, tween);
+    return tag;
   }
 
   /**

@@ -744,14 +744,25 @@ class PsychModHandler
    * Psych 0.6+/1.0 charts are FLAT: `song` is the display-name string and
    * player/notes/bpm/speed/stage live at the JSON root. The FNF Legacy importer
    * requires a nested `{ "song": { ... } }` object, so flat Psych charts are
-   * re-wrapped in memory before parsing. Legacy-wrapped charts parse directly.
+   * detected up front and re-wrapped in memory before parsing (a direct legacy
+   * attempt would just print parse errors before failing). Legacy-wrapped
+   * charts parse directly.
    * @return Parsed data, or null when the JSON matches neither format.
    */
   public static function parseChartRaw(raw:String, chartPath:String):Null<FNFLegacyData>
   {
-    var legacy:Null<FNFLegacyData> = FNFLegacyImporter.parseLegacyDataRaw(raw, chartPath);
-    if (legacy != null && legacy.song != null) return legacy;
+    var wrapped:Null<Dynamic> = wrapFlatPsychChart(raw);
+    if (wrapped != null) return FNFLegacyImporter.parseLegacyDataRaw(haxe.Json.stringify(wrapped), chartPath);
 
+    return FNFLegacyImporter.parseLegacyDataRaw(raw, chartPath);
+  }
+
+  /**
+   * Re-wrap a flat Psych chart in the nested `song` object the Legacy importer needs.
+   * @return The wrapped chart, or null when the raw JSON is not a flat Psych chart.
+   */
+  static function wrapFlatPsychChart(raw:String):Null<Dynamic>
+  {
     try
     {
       var json:Dynamic = haxe.Json.parse(raw);
@@ -761,7 +772,7 @@ class PsychModHandler
       // Flat Psych chart: "song" is the song-name string, notes live at root.
       if (!Std.isOfType(songField, String) || Reflect.field(json, 'notes') == null) return null;
 
-      var wrapped:Dynamic = {
+      return {
         song: {
           song: songField,
           player1: Reflect.field(json, 'player1') ?? 'bf',
@@ -776,11 +787,9 @@ class PsychModHandler
           format: Reflect.field(json, 'format')
         }
       };
-      return FNFLegacyImporter.parseLegacyDataRaw(haxe.Json.stringify(wrapped), chartPath);
     }
     catch (e:Dynamic)
     {
-      trace('PsychModHandler: failed to re-wrap flat Psych chart "$chartPath": $e');
       return null;
     }
   }

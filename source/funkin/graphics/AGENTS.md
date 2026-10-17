@@ -18,8 +18,8 @@ rendering/ (1)
 |------|----------|
 | Custom sprite class | extend `FunkinSprite` (not raw FlxSprite) |
 | New shader / camera filter | `shaders/` |
-| FPS-Plus GPUBitmap port (pending) | new caching class here; wire via `Paths`/`FunkinMemory` (root code map) |
+| GPU texture caching (FPS-Plus GPUBitmap port, DONE) | `GPUBitmap.hx`; wired via `FunkinMemory` (`toGPU` on cache) |
 
 ## CONVENTIONS / GOTCHAS
-- Non-persistent sprites get destroyed on state switch (flixel `removeUnused`) — graphics must be re-cacheable via `FunkinMemory`; that's exactly why the GPUBitmap/ImageCache port targets this dir.
+- Non-persistent sprites get destroyed on state switch (flixel `removeUnused`) — graphics must be re-cacheable via `FunkinMemory`. The FPS-Plus ImageCache semantics (permanent tier + 2-switch grace) live IN `FunkinMemory` (current/previous maps + `initialCache`); the AudioCache port is `audio/AudioCache.hx`.
 - Shader uniforms follow the existing `shaders/` naming (`uTime`, `uCameraBounds`) — match it.

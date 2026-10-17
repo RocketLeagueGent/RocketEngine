@@ -3003,6 +3003,8 @@ class PlayState extends MusicBeatSubState
       if (input == null) continue;
 
       // Whether this direction is already held by another key.
+      var isAlreadyHeld:Bool = playerStrumline.isKeyHeld(input.noteDirection);
+
       playerStrumline.pressKey(input.noteDirection, input.keyCode);
 
       // Don't credit or penalize inputs in Bot Play.
@@ -3011,9 +3013,9 @@ class PlayState extends MusicBeatSubState
       var notesInDirection:Array<NoteSprite> = notesByDirection[input.noteDirection];
 
       #if FEATURE_GHOST_TAPPING
-      if ((!playerStrumline.mayGhostTap()) && notesInDirection.length == 0)
+      if ((!playerStrumline.mayGhostTap()) && notesInDirection.length == 0 && !isAlreadyHeld)
       #else
-      if (notesInDirection.length == 0)
+      if (notesInDirection.length == 0 && !isAlreadyHeld)
       #end
       {
         // Pressed a wrong key with no notes nearby.
@@ -3022,31 +3024,29 @@ class PlayState extends MusicBeatSubState
 
         // Play the strumline animation.
         playerStrumline.playPress(input.noteDirection);
-        trace('PENALTY Score: ${songScore}');
       }
-    else if (notesInDirection.length == 0)
-    {
-      // Press a key with no penalty.
+      else if (notesInDirection.length == 0)
+      {
+        // The direction is already held by another key; this press is redundant, not a miss.
 
-      // Play the strumline animation.
-      playerStrumline.playPress(input.noteDirection);
-      trace('NO PENALTY Score: ${songScore}');
-    }
-    else
-    {
-      // Choose the first note, deprioritizing low priority notes.
-      var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority);
-      if (targetNote == null) targetNote = notesInDirection[0];
-      if (targetNote == null) continue;
+        // Play the strumline animation.
+        playerStrumline.playPress(input.noteDirection);
+      }
+      else
+      {
+        // Choose the first note, deprioritizing low priority notes.
+        var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority);
+        if (targetNote == null) targetNote = notesInDirection[0];
+        if (targetNote == null) continue;
 
-      // Judge and hit the note.
-      goodNoteHit(targetNote, input);
+        // Judge and hit the note.
+        goodNoteHit(targetNote, input);
 
-      notesInDirection.remove(targetNote);
+        notesInDirection.remove(targetNote);
 
-      // Play the strumline animation.
-      playerStrumline.playConfirm(input.noteDirection);
-    }
+        // Play the strumline animation.
+        playerStrumline.playConfirm(input.noteDirection);
+      }
     }
 
     while (inputReleaseQueue.length > 0)

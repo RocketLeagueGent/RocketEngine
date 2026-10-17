@@ -186,6 +186,8 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
     var noteStyle:NoteStyle = NoteStyleRegistry.instance.fetchDefault();
 
     testStrumline = new Strumline(noteStyle, true);
+    testStrumline.applyPlayerColors = true;
+    testStrumline.refreshNoteColors();
     // center
     testStrumline.setPosition(FlxG.width / 2, FlxG.height / 2);
     testStrumline.x -= testStrumline.width / 2;
@@ -344,6 +346,8 @@ class OffsetMenu extends Page<OptionsState.OptionsMenuPageName>
         }
 
         testStrumline = new Strumline(noteStyle, true);
+        testStrumline.applyPlayerColors = true;
+        testStrumline.refreshNoteColors();
         // center
         testStrumline.setPosition(FlxG.width / 2, FlxG.height / 2);
         testStrumline.x -= testStrumline.width / 2;

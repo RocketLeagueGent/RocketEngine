@@ -84,9 +84,9 @@ class Strumline extends FlxSpriteGroup
 
   /**
    * Whether this strumline should tint its notes, hold notes, and receptors with
-   * the player's saved per-direction note colors (Psych `arrowHSV`).
-   * Set by `PlayState` on the player strumline (independent of `isPlayer`,
-   * which is false during botplay).
+   * the player's saved per-direction note colors (Psych `arrowRGB`/`arrowHSV`).
+   * Set by `PlayState` on BOTH strumlines (Psych tints opponent and player
+   * notes alike; independent of `isPlayer`, which is false during botplay).
    */
   public var applyPlayerColors:Bool = false;
 
@@ -1285,7 +1285,7 @@ class Strumline extends FlxSpriteGroup
 
   /**
    * Apply the player's saved note colors to the receptor arrows.
-   * Called by `PlayState` after creating the player strumline.
+   * Called by `PlayState` after creating each strumline.
    */
   public function refreshNoteColors():Void
   {

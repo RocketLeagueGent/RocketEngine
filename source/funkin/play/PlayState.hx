@@ -827,6 +827,8 @@ class PlayState extends MusicBeatSubState
     playerStrumline.applyPlayerColors = true;
     playerStrumline.refreshNoteColors();
     opponentStrumline = new Strumline(noteStyle, false, startingScrollSpeed);
+    opponentStrumline.applyPlayerColors = true;
+    opponentStrumline.refreshNoteColors();
 
     // Healthbar
     healthBarBG = FunkinSprite.create(0, 0, 'healthBar');

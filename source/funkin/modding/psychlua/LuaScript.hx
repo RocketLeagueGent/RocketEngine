@@ -116,6 +116,19 @@ class LuaScript
    * @return The Lua return value, or `Function_Continue` when the function is absent,
    *         the script is broken/stopped, or the call errored (never throws).
    */
+  /**
+   * Whether a global function with this name exists in this script
+   * (used to detect Lua-only custom event handlers like `onEvent`).
+   */
+  public function has(name:String):Bool
+  {
+    if (!isAlive || isBroken) return false;
+    Lua.getglobal(lua, name);
+    var isFn:Bool = Lua.isfunction(lua, -1);
+    Lua.pop(lua, 1);
+    return isFn;
+  }
+
   public function call(name:String, ?args:Array<Dynamic>):Dynamic
   {
     if (!isAlive || isBroken) return Function_Continue;

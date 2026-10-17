@@ -1533,7 +1533,18 @@ class PlayState extends MusicBeatSubState
             // Calling event.cancelEvent() skips the event. Neat!
             if (!eventEvent.eventCanceled)
             {
-              SongEventRegistry.handleEvent(event);
+              // Custom Psych events (Silhouette, Change Default Cam Zoom, ...) have no native
+              // handler; LuaEventBridge already gave every script its onEvent chance. Skip the
+              // registry so these don't log a spurious "No event handler" warning.
+              if (SongEventRegistry.getEvent(event.eventKind) == null
+                && funkin.modding.psychlua.PsychLuaHandler.hasAnyCallback('onEvent'))
+              {
+                event.activated = true;
+              }
+              else
+              {
+                SongEventRegistry.handleEvent(event);
+              }
             }
           }
           catch (e:Dynamic)

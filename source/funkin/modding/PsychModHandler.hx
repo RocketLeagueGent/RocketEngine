@@ -135,7 +135,7 @@ class PsychModHandler
     }
 
     trace('PsychModHandler: indexed ${loadedMods.length} Psych mod(s) with ${allSongIds.length} song(s), '
-      + '${countKeys(characterFiles)} character(s), ${countKeys(stageFiles)} stage(s).');
+      + '${countKeys(characterFiles)} character(s), ${countKeys(stageFiles)} stage(s), ${globalScripts.length} script(s).');
   }
 
   public static function hasMods():Bool

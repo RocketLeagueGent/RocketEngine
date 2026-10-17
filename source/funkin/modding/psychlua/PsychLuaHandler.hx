@@ -103,6 +103,8 @@ class PsychLuaHandler
         bootScript(path);
       }
     }
+
+    trace('[PSYCH LUA] ${LuaScript.allScripts.length} script(s) live after load.');
     #end
   }
 
@@ -153,6 +155,21 @@ class PsychLuaHandler
     #else
     return false;
     #end
+  }
+
+  /**
+   * Whether any live script defines a global function (e.g. `onEvent`).
+   * Used to detect Lua-only custom event handlers.
+   */
+  public static function hasAnyCallback(callback:String):Bool
+  {
+    #if cpp
+    for (script in [for (s in LuaScript.allScripts) s])
+    {
+      if (script.has(callback)) return true;
+    }
+    #end
+    return false;
   }
 
   /** Find the script owning a Lua state (used by CallbackHandler for local callbacks). */

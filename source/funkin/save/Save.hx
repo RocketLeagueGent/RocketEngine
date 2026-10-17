@@ -22,6 +22,27 @@ class Save implements ConsoleClass
 {
   public static final SAVE_DATA_VERSION:thx.semver.Version = "2.1.1";
   public static final SAVE_DATA_VERSION_RULE:thx.semver.VersionRule = ">=2.1.0 <2.2.0";
+
+  /**
+   * Psych 1.0.4 `ClientPrefs.arrowRGB` defaults: per direction, the channel
+   * colors of Psych's RGB-mask note art (red = body, green = highlight, blue = shade).
+   */
+  public static final DEFAULT_ARROW_RGB:Array<Array<Int>> = [
+    [0xFFC24B99, 0xFFFFFFFF, 0xFF3C1F56],
+    [0xFF00FFFF, 0xFFFFFFFF, 0xFF1542B7],
+    [0xFF12FA05, 0xFFFFFFFF, 0xFF0A4447],
+    [0xFFF9393F, 0xFFFFFFFF, 0xFF651038]
+  ];
+
+  /**
+   * Psych 1.0.4 `ClientPrefs.arrowRGBPixel` defaults (pixel note styles).
+   */
+  public static final DEFAULT_ARROW_RGB_PIXEL:Array<Array<Int>> = [
+    [0xFFE276FF, 0xFFFFF9FF, 0xFF60008D],
+    [0xFF3DCAFF, 0xFFF4FFFF, 0xFF003060],
+    [0xFF71E300, 0xFFF6FFE6, 0xFF003100],
+    [0xFFFF884E, 0xFFFFFAF5, 0xFF6C0000]
+  ];
   public static var system:SaveSystem = new SaveSystem();
 
   /**
@@ -150,6 +171,8 @@ class Save implements ConsoleClass
         gameplayPractice: false,
         gameplayBotplay: false,
         arrowHSV: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+        arrowRGB: [for (row in DEFAULT_ARROW_RGB) row.copy()],
+        arrowRGBPixel: [for (row in DEFAULT_ARROW_RGB_PIXEL) row.copy()],
         screenshot: {
           shouldHideMouse: true,
           fancyPreview: true,
@@ -1336,12 +1359,28 @@ typedef SaveDataOptions =
   var gameplayBotplay:Bool;
 
   /**
-   * Psych `arrowHSV`: per-direction note color offsets applied to the player's
-   * notes, hold notes, and receptors.
-   * Each entry is `[hue 0-180, saturation 0-255, value 0-255]`, all-zero means untouched.
+   * Engine note color offsets: per-direction HSV shifts applied on top of the
+   * base note colors (color wheel menu).
+   * Each entry is `[hue 0-359 degrees, saturation -255..255, value -255..255]`,
+   * all-zero means untouched (no shader attached).
    * @default `[[0,0,0],[0,0,0],[0,0,0],[0,0,0]]`
    */
   var arrowHSV:Array<Array<Int>>;
+
+  /**
+   * Psych `arrowRGB`: per-direction RGB channel colors for Psych's mask-style
+   * note art (red = body, green = highlight, blue = shade), applied by the
+   * RGBPalette stage of the note color shader when they differ from Psych's
+   * defaults (Psych 1.0.4 parity).
+   * @default See `Save.DEFAULT_ARROW_RGB`
+   */
+  var arrowRGB:Array<Array<Int>>;
+
+  /**
+   * Psych `arrowRGBPixel`: same as `arrowRGB`, used for pixel note styles.
+   * @default See `Save.DEFAULT_ARROW_RGB_PIXEL`
+   */
+  var arrowRGBPixel:Array<Array<Int>>;
 
   /**
    * Screenshot options

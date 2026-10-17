@@ -1222,7 +1222,7 @@ class Strumline extends FlxSpriteGroup
       noteSprite.direction = note.getDirection();
       noteSprite.noteData = note;
 
-      if (applyPlayerColors) NoteColorManager.applyToNote(noteSprite, note.getDirection());
+      if (applyPlayerColors) NoteColorManager.applyToNote(noteSprite, note.getDirection(), noteKindStyle.isNotePixel());
 
       noteSprite.x = this.x;
       noteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
@@ -1261,7 +1261,7 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.strumTime = note.time;
       holdNoteSprite.noteDirection = note.getDirection();
 
-      if (applyPlayerColors) NoteColorManager.applyToHoldNote(holdNoteSprite, note.getDirection());
+      if (applyPlayerColors) NoteColorManager.applyToHoldNote(holdNoteSprite, note.getDirection(), noteKindStyle.isNotePixel());
       holdNoteSprite.fullSustainLength = note.length;
       holdNoteSprite.sustainLength = note.length;
       holdNoteSprite.missedNote = false;
@@ -1292,7 +1292,7 @@ class Strumline extends FlxSpriteGroup
     for (i in 0...KEY_COUNT)
     {
       var strum:Null<StrumlineNote> = this.strumlineNotes.members[i];
-      if (strum != null) NoteColorManager.applyToStrum(strum, i);
+      if (strum != null) NoteColorManager.applyToStrum(strum, i, noteStyle.isNotePixel());
     }
   }
 

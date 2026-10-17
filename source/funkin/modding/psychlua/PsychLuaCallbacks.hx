@@ -21,6 +21,7 @@ import funkin.Preferences;
 import funkin.audio.FunkinSound;
 import funkin.graphics.FunkinSprite;
 import funkin.play.PlayState;
+import funkin.play.notes.NoteColorManager;
 import funkin.play.notes.Strumline;
 import funkin.play.notes.StrumlineNote;
 
@@ -870,12 +871,15 @@ class PsychLuaCallbacks
   static function getClientPref(name:String):Dynamic
   {
     if (name == null) return null;
+    if (name.startsWith('data.')) name = name.substr(5);
     return switch (name)
     {
       case 'downScroll': Preferences.downscroll;
       case 'middleScroll': Preferences.middlescroll;
       case 'flashingLights': Preferences.flashingLights;
       case 'framerate': Preferences.framerate;
+      case 'arrowRGB': NoteColorManager.getRgbPref(false);
+      case 'arrowRGBPixel': NoteColorManager.getRgbPref(true);
       default: clientPrefsBacking.exists(name) ? clientPrefsBacking.get(name) : null;
     }
   }
@@ -887,12 +891,15 @@ class PsychLuaCallbacks
   static function setClientPref(name:String, value:Dynamic):Void
   {
     if (name == null) return;
+    if (name.startsWith('data.')) name = name.substr(5);
     switch (name)
     {
       case 'downScroll': Preferences.downscroll = value;
       case 'middleScroll': Preferences.middlescroll = value;
       case 'flashingLights': Preferences.flashingLights = value;
       case 'framerate': Preferences.framerate = value;
+      case 'arrowRGB': NoteColorManager.setRgbPref(false, value);
+      case 'arrowRGBPixel': NoteColorManager.setRgbPref(true, value);
       default: clientPrefsBacking.set(name, value);
     }
   }

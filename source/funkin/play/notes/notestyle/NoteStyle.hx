@@ -98,6 +98,11 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     target.updateHitbox();
   }
 
+  public function isNotePixel():Bool
+  {
+    return _data?.assets?.note?.isPixel ?? fallback?.isNotePixel() ?? false;
+  }
+
   function getNoteAssetLibrary():Null<String>
   {
     // library:path

@@ -672,33 +672,39 @@ class ModchartEditorState extends MusicBeatState
     {
       case 0:
         var side:String = event.getString('side') ?? 'player';
-        if (side != 'player') event.value.set('side', 'player');
-        else event.value.set('side', 'opponent');
+        if (side != 'player') setEventField(event, 'side', 'player');
+        else setEventField(event, 'side', 'opponent');
       case 1:
         var lane:String = event.getString('dir') ?? 'all';
-        if (lane == 'all') event.value.set('dir', '0');
+        if (lane == 'all') setEventField(event, 'dir', '0');
         else
         {
           var idx:Int = Std.parseInt(lane) ?? 0;
           idx = (idx + dir + 5) % 5;
-          event.value.set('dir', idx == 4 ? 'all' : Std.string(idx));
+          setEventField(event, 'dir', idx == 4 ? 'all' : Std.string(idx));
         }
       case 2:
         var prop:String = event.getString('prop') ?? 'x';
-        event.value.set('prop', prop == 'x' ? 'y' : 'x');
+        setEventField(event, 'prop', prop == 'x' ? 'y' : 'x');
       case 3:
         final value:Float = (event.getFloat('value') ?? 0) + dir * 5;
-        event.value.set('value', value);
+        setEventField(event, 'value', value);
       case 4:
         final value:Float = Math.max(0, (event.getFloat('duration') ?? 4) + dir);
-        event.value.set('duration', value);
+        setEventField(event, 'duration', value);
       case 5:
         var ease:String = event.getString('ease') ?? 'linear';
         var idx:Int = EASES.indexOf(ease);
         if (idx < 0) idx = 0;
         idx = (idx + dir + EASES.length) % EASES.length;
-        event.value.set('ease', EASES[idx]);
+        setEventField(event, 'ease', EASES[idx]);
     }
+  }
+
+  static function setEventField(event:SongEventData, key:String, val:Dynamic):Void
+  {
+    if (event.value == null) event.value = {};
+    Reflect.setField(event.value, key, val);
   }
 
   function handleMouse():Void
@@ -770,11 +776,11 @@ class ModchartEditorState extends MusicBeatState
       {
         if (propMode == 'x')
         {
-          selectedEvent.value.set('value', dragStartValue + (FlxG.mouse.x - dragStartMouseX));
+          setEventField(selectedEvent, 'value', dragStartValue + (FlxG.mouse.x - dragStartMouseX));
         }
         else
         {
-          selectedEvent.value.set('value', dragStartValue + (FlxG.mouse.y - dragStartMouseY));
+          setEventField(selectedEvent, 'value', dragStartValue + (FlxG.mouse.y - dragStartMouseY));
         }
         dirty = true;
       }

@@ -171,6 +171,14 @@ class Strumline extends FlxSpriteGroup
   var columnXOffsets:Array<Float> = [0.0, 0.0, 0.0, 0.0];
 
   /**
+   * Extra Y offset per column, in screen pixels, indexed by `DIRECTIONS`
+   * position (LEFT, DOWN, UP, RIGHT). Applied every frame to flying notes
+   * and to the receptor via `setColumnYOffset`, so tweening it moves the
+   * whole lane vertically (NoteTween `y` modcharts).
+   */
+  var columnYOffsets:Array<Float> = [0.0, 0.0, 0.0, 0.0];
+
+  /**
    * The scale of the strumline. Use this to resize it rather than setting the scale directly.
    */
   public var strumlineScale(default, null):FlxPoint;
@@ -552,6 +560,43 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
+   * Read back the current X offset of a column, in screen pixels.
+   * NoteTween tweens use this to start from the current value (Psych semantics).
+   */
+  public function getColumnXOffset(direction:NoteDirection):Float
+  {
+    var index:Int = DIRECTIONS.indexOf(direction);
+    return index < 0 ? 0.0 : columnXOffsets[index];
+  }
+
+  /**
+   * Set the absolute Y offset of a column, in screen pixels.
+   * Applies to the receptor immediately; flying and incoming notes pick the
+   * value up every frame from `updateNotes`. Delta-based so repeated absolute
+   * writes never drift.
+   */
+  public function setColumnYOffset(direction:NoteDirection, offset:Float):Void
+  {
+    var index:Int = DIRECTIONS.indexOf(direction);
+    if (index < 0) return;
+
+    var delta:Float = offset - columnYOffsets[index];
+    columnYOffsets[index] = offset;
+
+    var arrow:StrumlineNote = getByDirection(direction);
+    if (arrow != null) arrow.y += delta;
+  }
+
+  /**
+   * Read back the current Y offset of a column, in screen pixels.
+   */
+  public function getColumnYOffset(direction:NoteDirection):Float
+  {
+    var index:Int = DIRECTIONS.indexOf(direction);
+    return index < 0 ? 0.0 : columnYOffsets[index];
+  }
+
+  /**
    * Place a single column at an absolute screen X, in addition to normal note spacing.
    * Repositions the arrow immediately; falling notes, holds, splashes and
    * hold covers pick the new position up from `getXPos()` automatically.
@@ -671,7 +716,8 @@ class Strumline extends FlxSpriteGroup
       if (!customPositionData) note.y = this.y
         - INITIAL_OFFSET
         + GRhythmUtil.getNoteY(note.strumTime, scrollSpeed, isDownscroll, conductorInUse)
-        + note.yOffset;
+        + note.yOffset
+        + columnYOffsets[note.direction % KEY_COUNT];
 
       // If the note is miss
       var isOffscreen:Bool = isDownscroll ? note.y > FlxG.height : note.y < -note.height;

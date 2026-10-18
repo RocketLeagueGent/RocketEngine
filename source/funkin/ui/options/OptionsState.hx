@@ -48,12 +48,6 @@ class OptionsState extends MusicBeatState
 
   public static var rememberedSelectedIndex:Int = 0;
 
-  /**
-   * Page to open on the next `create()` (e.g. the main menu's MODS button).
-   * Consumed on use; null opens the standard options root page.
-   */
-  public static var initialPage:Null<OptionsMenuPageName> = null;
-
   override function create():Void
   {
     instance = this;
@@ -81,9 +75,6 @@ class OptionsState extends MusicBeatState
     #if FEATURE_LAG_ADJUSTMENT
     var offsets:OffsetMenu = optionsCodex.addPage(Offsets, new OffsetMenu());
     #end
-    #if desktop
-    var mods:ModMenu = optionsCodex.addPage(Mods, new ModMenu());
-    #end
     var saveData:SaveDataMenu = optionsCodex.addPage(SaveData, new SaveDataMenu());
 
     options.addSaveDataOptionsItem(saveData);
@@ -98,9 +89,6 @@ class OptionsState extends MusicBeatState
       #if FEATURE_LAG_ADJUSTMENT
       offsets.onExit.add(exitOffsets);
       #end
-      #if desktop
-      mods.onExit.add(optionsCodex.switchPage.bind(Options));
-      #end
       saveData.onExit.add(optionsCodex.switchPage.bind(Options));
     }
     else
@@ -113,13 +101,6 @@ class OptionsState extends MusicBeatState
       controls.onExit.add(exitToMainMenu);
       optionsCodex.setPage(Controls);
       #end
-    }
-
-    // Direct-entry page (e.g. the main menu's MODS button); consumed on use.
-    if (initialPage != null)
-    {
-      optionsCodex.setPage(initialPage);
-      initialPage = null;
     }
 
     super.create();
@@ -226,9 +207,6 @@ class OptionsMenu extends Page<OptionsMenuPageName>
         switchToOffsets();
       }
     });
-    #end
-    #if desktop
-    createItem('MODS', function() codex.switchPage(Mods));
     #end
     #if FEATURE_MOBILE_IAP
     createItem('RESTORE PURCHASES', function()
@@ -363,7 +341,6 @@ enum abstract OptionsMenuPageName(String) to PageName
   public var Options = 'options';
   public var Controls = 'controls';
   public var Colors = 'colors';
-  public var Mods = 'mods';
   public var Preferences = 'preferences';
   public var Offsets = 'offsets';
   public var SaveData = 'saveData';

@@ -40,8 +40,8 @@ import funkin.mobile.util.InAppPurchasesUtil;
  * Main menu, ported from Psych Engine 1.0.4's `states/MainMenuState.hx`.
  *
  * Psych's three-column layout:
- * - CENTER: story_mode, freeplay, credits (Psych also has `mods`; our mods
- *   browser lives inside Options as the ModMenu page instead)
+ * - CENTER: story_mode, freeplay, mods (desktop), credits — the mods entry
+ *   opens our ported Psych ModsMenuState
  * - LEFT: achievements (wired to our AwardsMenuState)
  * - RIGHT: options
  *
@@ -497,9 +497,8 @@ class MainMenuState extends MusicBeatState
 
         #if desktop
         case 'mods':
-          // Jump straight into the options Mods page (Psych's main menu mods button).
-          funkin.ui.options.OptionsState.initialPage = funkin.ui.options.OptionsState.OptionsMenuPageName.Mods;
-          startExitState(() -> new funkin.ui.options.OptionsState());
+          // Psych's main menu mods button: straight into the Psych-style mods menu.
+          startExitState(() -> new funkin.ui.mods.ModsMenuState());
         #end
 
         default:

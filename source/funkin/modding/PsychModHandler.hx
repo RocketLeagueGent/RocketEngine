@@ -254,6 +254,62 @@ class PsychModHandler
       + '${countKeys(characterFiles)} character(s), ${countKeys(stageFiles)} stage(s), ${globalScripts.length} script(s).');
   }
 
+  /**
+   * Every Psych-style folder on disk, INCLUDING disabled mods, for menu UIs.
+   * Unlike `scanMods` this indexes no content (disabled mods must stay
+   * unindexed); name/description come from `pack.json` when present.
+   */
+  public static function listInstalledMods():Array<PsychModMetadata>
+  {
+    var result:Array<PsychModMetadata> = [];
+    #if sys
+    for (root in getModRoots())
+    {
+      for (entry in safeReadDir(root))
+      {
+        var modPath:String = '$root/$entry';
+        if (!safeIsDirectory(modPath)) continue;
+        if (IGNORED_FOLDERS.contains(entry.toLowerCase())) continue;
+        if (safeFileExists('$modPath/_polymod_meta.json')) continue;
+        if (!looksLikePsychMod(modPath)) continue;
+
+        var title:String = entry;
+        var description:String = '';
+        var runsGlobally:Bool = false;
+        var packPath:String = '$modPath/pack.json';
+        if (safeFileExists(packPath))
+        {
+          var pack:Null<Dynamic> = safeReadJson(packPath);
+          if (pack != null)
+          {
+            if (pack.name != null) title = Std.string(pack.name);
+            if (pack.description != null) description = Std.string(pack.description);
+            if (pack.runsGlobally != null) runsGlobally = pack.runsGlobally == true;
+          }
+        }
+
+        result.push({
+          id: entry,
+          title: title,
+          description: description,
+          runsGlobally: runsGlobally,
+          rootPath: modPath,
+          songs: [],
+          characters: [],
+          stages: [],
+          scripts: []
+        });
+      }
+    }
+    result.sort(function(a:PsychModMetadata, b:PsychModMetadata):Int
+    {
+      if (a.id == b.id) return 0;
+      return a.id < b.id ? -1 : 1;
+    });
+    #end
+    return result;
+  }
+
   public static function hasMods():Bool
   {
     return loadedMods.length > 0;

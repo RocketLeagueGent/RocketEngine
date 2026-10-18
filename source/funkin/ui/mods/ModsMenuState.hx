@@ -42,10 +42,11 @@ typedef ModsMenuEntry =
  * buttons, plus the mod importer (L / drag-and-drop) from our old Options
  * mods page.
  *
- * Unlike Psych, toggling applies LIVE — every change persists (V-Slice via
- * `Save.enabledModDirs`, Psych via `mods/modsList.txt`) and runs
- * `PolymodHandler.forceReloadAssets()` so song/character/stage registries and
- * scripts reload without restarting the game.
+ * Unlike Psych, changes persist immediately (V-Slice via `Save.enabledModDirs`,
+ * Psych via `mods/modsList.txt`) and apply LIVE on menu exit — a single
+ * `PolymodHandler.forceReloadAssets()` rebuilds song/character/stage registries
+ * and scripts without restarting the game. The RELOAD button and mod import
+ * still apply instantly.
  */
 class ModsMenuState extends MusicBeatState
 {
@@ -81,6 +82,7 @@ class ModsMenuState extends MusicBeatState
 
   var startMod:String;
   var initialMouseVisible:Bool = true;
+  var pendingApply:Bool = false;
 
   #if desktop
   var importDialogOpen:Bool = false;
@@ -606,6 +608,7 @@ class ModsMenuState extends MusicBeatState
 
     curSelectedMod = position;
     persistOrder();
+    pendingApply = true;
     updateModDisplayData();
     updateItemPositions();
 
@@ -640,7 +643,7 @@ class ModsMenuState extends MusicBeatState
     if (entry == null) return;
 
     setEntryEnabled(entry, curSelectedMod, !entry.enabled);
-    statusText.text = '"${entry.title}" ${entry.enabled ? "enabled" : "disabled"} - applied.';
+    statusText.text = '"${entry.title}" ${entry.enabled ? "enabled" : "disabled"} - saved, applies on exit.';
     statusText.color = entry.enabled ? FlxColor.LIME : FlxColor.YELLOW;
     FunkinSound.playOnce(Paths.sound('scrollMenu'));
   }
@@ -652,13 +655,14 @@ class ModsMenuState extends MusicBeatState
       var entry:ModsMenuEntry = entries[i];
       if (entry.enabled != enabled) setEntryEnabled(entry, i, enabled);
     }
-    statusText.text = enabled ? 'All mods enabled - applied.' : 'All mods disabled - applied.';
+    statusText.text = enabled ? 'All mods enabled - saved, applies on exit.' : 'All mods disabled - saved, applies on exit.';
     statusText.color = enabled ? FlxColor.LIME : FlxColor.YELLOW;
     FunkinSound.playOnce(Paths.sound('scrollMenu'));
   }
 
   /**
-   * Persist + live-apply a single mod's new enabled state.
+   * Persist + queue a live-apply for a single mod's new enabled state.
+   * The heavy registry rebuild runs once on menu exit (`pendingApply`).
    */
   function setEntryEnabled(entry:ModsMenuEntry, index:Int, enabled:Bool):Void
   {
@@ -673,7 +677,7 @@ class ModsMenuState extends MusicBeatState
     }
 
     persistOrder();
-    applyLiveChanges();
+    pendingApply = true;
     checkToggleButtons();
     updateModDisplayData();
   }
@@ -746,6 +750,11 @@ class ModsMenuState extends MusicBeatState
   function exitMenu():Void
   {
     persistOrder();
+    if (pendingApply)
+    {
+      pendingApply = false;
+      applyLiveChanges();
+    }
     FunkinSound.playOnce(Paths.sound('cancelMenu'));
     FlxG.switchState(() -> new MainMenuState());
   }

@@ -135,7 +135,7 @@ class ChartEditorImportExportHandler
     trace('===============END');
   }
 
-  static function buildChartDataFromSong(song:Song, variation:String):Null<SongChartData>
+  public static function buildChartDataFromSong(song:Song, variation:String):Null<SongChartData>
   {
     var notes:Map<String, Array<SongNoteData>> = [];
     var scrollSpeed:Map<String, Float> = [];

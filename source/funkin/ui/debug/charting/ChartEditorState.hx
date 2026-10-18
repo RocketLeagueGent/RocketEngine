@@ -3807,7 +3807,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
     handleTestKeybinds();
     handleHelpKeybinds();
     handleAudioKeybinds();
-    handleModchartKeybinds();
 
     #if FEATURE_DEBUG_FUNCTIONS
     handleQuickWatch();
@@ -6480,20 +6479,6 @@ class ChartEditorState extends UIState // UIState derives from MusicBeatState
       previousAudioVolumes[5] = menubarItemVolumeVocalsOpponent.value;
       menubarItemVolumeVocalsOpponent.value = (menubarItemVolumeVocalsOpponent.value == 0) ? (oldValue > menubarItemVolumeVocalsOpponent.value) ? oldValue : 100 : 0;
     }
-  }
-
-  /**
-   * Open the modchart editor substate (plain M; modifier combos belong to
-   * other keybinds). Only when no haxeui element has focus, so typing "m"
-   * into a dialog never opens it.
-   */
-  function handleModchartKeybinds():Void
-  {
-    if (isHaxeUIFocused || isCursorOverHaxeUI) return;
-    if (!FlxG.keys.justPressed.M) return;
-    if (FlxG.keys.pressed.SHIFT || FlxG.keys.pressed.CONTROL || FlxG.keys.pressed.ALT) return;
-
-    openSubState(new ModchartEditorSubState(this));
   }
 
   function handleQuickWatch():Void

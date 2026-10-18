@@ -56,6 +56,7 @@ class DebugMenuSubState extends MusicBeatSubState
     // Call onMenuChange when the first item is created to move the camera .
     #if FEATURE_CHART_EDITOR
     createItem("CHART EDITOR", openChartEditor);
+    createItem("MODCHART EDITOR", openModchartEditor);
     #end
     #if FEATURE_ANIMATION_EDITOR
     createItem("ANIMATION EDITOR", openAnimationEditor);
@@ -108,6 +109,13 @@ class DebugMenuSubState extends MusicBeatSubState
     FlxTransitionableState.skipNextTransIn = true;
 
     FlxG.switchState(() -> new ChartEditorState());
+  }
+
+  function openModchartEditor():Void
+  {
+    FlxTransitionableState.skipNextTransIn = true;
+
+    FlxG.switchState(() -> new ModchartEditorState());
   }
   #end
 

@@ -1,44 +1,61 @@
 #if FEATURE_CHART_EDITOR
-package funkin.ui.debug.charting;
+package funkin.ui.debug;
 
 import flixel.FlxG;
 import flixel.FlxSprite;
-import flixel.FlxSubState;
+import flixel.group.FlxGroup;
+import flixel.math.FlxMath;
 import flixel.text.FlxText;
 import flixel.util.FlxColor;
 import flixel.tweens.FlxEase;
+import funkin.data.song.SongData.SongChartData;
 import funkin.data.song.SongData.SongEventData;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.data.song.SongDataUtils;
+import funkin.data.song.SongRegistry;
+import funkin.data.story.level.LevelRegistry;
+import funkin.modding.PsychModHandler;
 import funkin.play.event.SongEvent;
-import funkin.ui.debug.charting.commands.AddEventsCommand;
-import funkin.ui.debug.charting.commands.RemoveEventsCommand;
-import funkin.ui.debug.charting.commands.MoveEventsCommand;
+import funkin.play.song.Song;
+import funkin.ui.MusicBeatState;
+import funkin.ui.debug.charting.handlers.ChartEditorImportExportHandler;
+import funkin.ui.mainmenu.MainMenuState;
+import funkin.util.FileUtil;
+import funkin.util.FileUtil.FileWriteMode;
+import haxe.io.Bytes;
 
 /**
- * Visual modchart editor, opened from the chart editor with M.
+ * Standalone modchart editor, launched from the debug menu.
  *
- * Direct manipulation of `NoteTween` events (X/Y lane offsets) on a live
- * preview of both strumlines, with a keyframe timeline and an inspector.
+ * Edits `NoteTween` events (X/Y lane offsets) for any installed song, with a
+ * live preview of both strumlines, a keyframe timeline and an inspector.
  * Everything is stored as native song events in the chart, so it round-trips
  * and needs no Lua. Styled after `LeaderboardState` (dim backdrop, white/amber
  * text rows, bottom hint bar).
+ *
+ * Flow: song picker -> difficulty picker -> editor. Save (S) writes the chart
+ * JSON back to the song's source path when possible, else Save As dialog.
  *
  * Keys:
  * - Mouse: click a lane = select/create keyframe at the playhead, drag = set offset
  * - A/D: edit the selected inspector field; UP/DOWN: select the field
  * - LEFT/RIGHT: scrub the playhead (SHIFT = x4)
  * - P: toggle X/Y creation mode; DEL: remove keyframe
- * - SPACE: play/stop the local preview loop; ESC: close
+ * - SPACE: play/stop the preview loop; CTRL+Z: undo
+ * - S or CTRL+S: save; ESC: back / quit prompt
  */
-@:access(funkin.ui.debug.charting.ChartEditorState)
-class ModchartEditorSubState extends FlxSubState
+class ModchartEditorState extends MusicBeatState
 {
-  final chartEditorState:ChartEditorState;
-
   static final AMBER:FlxColor = 0xFFFFBB33;
   static final GRAY:FlxColor = 0xAAAAAA;
-  static final DIM:FlxColor = 0xE6000000;
+
+  static final PHASE_SONGS:Int = 0;
+  static final PHASE_DIFFICULTIES:Int = 1;
+  static final PHASE_EDIT:Int = 2;
+  static final PHASE_QUIT_PROMPT:Int = 3;
+
+  static final PICKER_ROWS:Int = 10;
+  static final ROW_H:Int = 44;
 
   static final DIR_GLYPHS:Array<String> = ['<', 'v', '^', '>'];
   static final DIR_COLORS:Array<FlxColor> = [0xFFC24B99, 0xFF00FFFF, 0xFF12FA05, 0xFFF9393F];
@@ -63,18 +80,57 @@ class ModchartEditorSubState extends FlxSubState
   static final TIMELINE_STEPS:Float = 64;
   static final INSPECTOR_X:Float = 968;
   static final INSPECTOR_W:Float = 288;
-  static final ROW_H:Int = 44;
+
+  static final UNDO_STACK_LIMIT:Int = 100;
+
+  var phase:Int = PHASE_SONGS;
+
+  var songIds:Array<String> = [];
+  var comboVariations:Array<String> = [];
+  var comboDifficulties:Array<String> = [];
+  var pickerIndex:Int = 0;
+
+  var songId:String = '';
+  var song:Null<Song> = null;
+  var songMetadata:Map<String, Dynamic> = [];
+  var songChartData:Map<String, SongChartData> = [];
+  var selectedVariation:String = 'default';
+  var selectedDifficulty:String = 'hard';
+
+  var currentEvents:Array<SongEventData> = [];
+  var playheadStep:Float = 0;
+  var songLengthInSteps:Float = 128;
+  var previewPlaying:Bool = false;
+  var propMode:String = 'x';
+  var selectedField:Int = 0;
+  var selectedEvent:Null<SongEventData> = null;
+  var dirty:Bool = false;
+  var undoStack:Array<Void->Void> = [];
+
+  var draggingEvent:Bool = false;
+  var dragStartMouseX:Float = 0;
+  var dragStartMouseY:Float = 0;
+  var dragStartValue:Float = 0;
+
+  var retiming:Bool = false;
+  var retimingStep:Float = 0;
+  var initialMouseVisible:Bool = true;
+
+  var pickerGroup:FlxGroup;
+  var editorGroup:FlxGroup;
 
   var headerText:FlxText;
   var subHeaderText:FlxText;
-  var stepText:FlxText;
   var hintText:FlxText;
+  var statusText:FlxText;
+  var statusTimer:Float = 0;
+  var pickerRows:Array<FlxText> = [];
 
   var laneBoxes:Array<FlxSprite> = [];
   var laneGlyphs:Array<FlxText> = [];
-  var rowLabels:Array<FlxText> = [];
   var noteMarkers:Array<FlxText> = [];
 
+  var stepText:FlxText;
   var timelineBand:FlxSprite;
   var timelinePlayhead:FlxSprite;
   var tickTexts:Array<FlxText> = [];
@@ -85,62 +141,74 @@ class ModchartEditorSubState extends FlxSubState
   var fieldValues:Array<FlxText> = [];
   var inspectorStatus:FlxText;
 
-  var playheadStep:Float = 0;
-  var previewPlaying:Bool = false;
-  var propMode:String = 'x';
-  var selectedField:Int = 0;
-  var selectedEvent:Null<SongEventData> = null;
-  var currentEvents:Array<SongEventData> = [];
-
-  var draggingEvent:Bool = false;
-  var dragStartMouseX:Float = 0;
-  var dragStartMouseY:Float = 0;
-  var dragStartValue:Float = 0;
-  var didDrag:Bool = false;
-
-  var retiming:Bool = false;
-  var retimingStep:Float = 0;
-  var initialMouseVisible:Bool = true;
-
-  public function new(chartEditorState:ChartEditorState)
-  {
-    super(DIM);
-
-    this.chartEditorState = chartEditorState;
-  }
-
   override function create():Void
   {
     super.create();
 
-    initialMouseVisible = FlxG.mouse.visible;
-    FlxG.mouse.visible = true;
+    bgColor = 0xFF000000;
 
-    FlxG.sound.music?.pause();
+    initialMouseVisible = FlxG.mouse.visible;
+    FlxG.mouse.visible = false;
 
     headerText = new FlxText(0, 44, FlxG.width, 'MODCHART EDITOR');
     headerText.setFormat(Paths.font(), 40, FlxColor.WHITE, CENTER);
     add(headerText);
 
-    final songName:String = chartEditorState.currentSongMetadata.songName ?? 'Song';
-    final difficulty:String = chartEditorState.selectedDifficulty ?? '';
-    subHeaderText = new FlxText(0, 96, FlxG.width, '$songName  •  $difficulty');
+    subHeaderText = new FlxText(0, 96, FlxG.width, '');
     subHeaderText.setFormat(Paths.font(), 24, FlxColor.WHITE, CENTER);
     add(subHeaderText);
 
-    hintText = new FlxText(0, FlxG.height - 56, FlxG.width,
-      'DRAG lane: keyframe   A/D: edit field   ←/→: scrub   DEL: remove   P: X/Y mode   SPACE: preview   ESC: close');
+    hintText = new FlxText(0, FlxG.height - 56, FlxG.width, '');
     hintText.setFormat(Paths.font(), 22, GRAY, CENTER);
     add(hintText);
 
+    statusText = new FlxText(40, FlxG.height - 88, FlxG.width - 80, '');
+    statusText.setFormat(Paths.font(), 20, AMBER, LEFT);
+    add(statusText);
+
+    pickerGroup = new FlxGroup();
+    add(pickerGroup);
+    buildPickerRows();
+
+    editorGroup = new FlxGroup();
+    add(editorGroup);
     buildStagePane();
     buildTimeline();
     buildInspector();
 
-    playheadStep = (chartEditorState.scrollPositionInPixels + chartEditorState.playheadPositionInPixels)
-      / ChartEditorState.GRID_SIZE;
-    refreshEvents();
-    refreshInspector();
+    collectSongIds();
+    showPhase(PHASE_SONGS);
+  }
+
+  function collectSongIds():Void
+  {
+    for (levelId in LevelRegistry.instance.listSortedLevelIds())
+    {
+      var level = LevelRegistry.instance.fetchEntry(levelId);
+      if (level == null) continue;
+
+      for (id in level.getSongs())
+      {
+        songIds.pushUnique(id);
+      }
+    }
+
+    for (id in PsychModHandler.allSongIds)
+    {
+      songIds.pushUnique(id);
+    }
+  }
+
+  function buildPickerRows():Void
+  {
+    for (i in 0...PICKER_ROWS)
+    {
+      var row:FlxText = new FlxText((FlxG.width - 800) / 2, 170 + i * ROW_H, 800, '');
+      row.setFormat(Paths.font(), 28, FlxColor.WHITE, LEFT);
+      row.visible = false;
+      pickerGroup.add(row);
+      pickerRows.push(row);
+    }
   }
 
   function buildStagePane():Void
@@ -153,19 +221,18 @@ class ModchartEditorSubState extends FlxSubState
 
       final label:FlxText = new FlxText(24, rowY + LANE_BOX / 2 - 16, 180, row == 0 ? 'OPPONENT' : 'PLAYER');
       label.setFormat(Paths.font(), 24, GRAY, LEFT);
-      add(label);
-      rowLabels.push(label);
+      editorGroup.add(label);
 
       for (col in 0...4)
       {
         final box:FlxSprite = new FlxSprite(startX + col * (LANE_BOX + LANE_GAP), rowY);
         box.makeGraphic(LANE_BOX, LANE_BOX, 0x59000000);
-        add(box);
+        editorGroup.add(box);
         laneBoxes.push(box);
 
         final glyph:FlxText = new FlxText(box.x, box.y + 14, LANE_BOX, DIR_GLYPHS[col]);
         glyph.setFormat(Paths.font(), 52, DIR_COLORS[col], CENTER);
-        add(glyph);
+        editorGroup.add(glyph);
         laneGlyphs.push(glyph);
       }
     }
@@ -174,29 +241,29 @@ class ModchartEditorSubState extends FlxSubState
   function buildTimeline():Void
   {
     timelineBand = new FlxSprite(0, TIMELINE_Y).makeGraphic(Std.int(INSPECTOR_X), Std.int(TIMELINE_H), 0x33000000);
-    add(timelineBand);
+    editorGroup.add(timelineBand);
 
     stepText = new FlxText(12, TIMELINE_Y - 34, 300, 'STEP 0');
     stepText.setFormat(Paths.font(), 24, AMBER, LEFT);
-    add(stepText);
+    editorGroup.add(stepText);
 
     for (i in 0...9)
     {
       final tick:FlxText = new FlxText(0, TIMELINE_Y + TIMELINE_H - 24, 80, '');
       tick.setFormat(Paths.font(), 16, GRAY, LEFT);
-      add(tick);
+      editorGroup.add(tick);
       tickTexts.push(tick);
     }
 
     timelinePlayhead = new FlxSprite(0, TIMELINE_Y).makeGraphic(2, Std.int(TIMELINE_H), AMBER);
-    add(timelinePlayhead);
+    editorGroup.add(timelinePlayhead);
   }
 
   function buildInspector():Void
   {
     inspectorTitle = new FlxText(INSPECTOR_X, 150, INSPECTOR_W, 'KEYFRAME');
     inspectorTitle.setFormat(Paths.font(), 28, FlxColor.WHITE, LEFT);
-    add(inspectorTitle);
+    editorGroup.add(inspectorTitle);
 
     for (i in 0...FIELD_NAMES.length)
     {
@@ -204,23 +271,269 @@ class ModchartEditorSubState extends FlxSubState
 
       final label:FlxText = new FlxText(INSPECTOR_X, y, 130, FIELD_NAMES[i]);
       label.setFormat(Paths.font(), 22, GRAY, LEFT);
-      add(label);
+      editorGroup.add(label);
       fieldLabels.push(label);
 
       final value:FlxText = new FlxText(INSPECTOR_X + 130, y, INSPECTOR_W - 130, '');
       value.setFormat(Paths.font(), 22, FlxColor.WHITE, RIGHT);
-      add(value);
+      editorGroup.add(value);
       fieldValues.push(value);
     }
 
     inspectorStatus = new FlxText(INSPECTOR_X, 206 + FIELD_NAMES.length * ROW_H + 16, INSPECTOR_W, '');
     inspectorStatus.setFormat(Paths.font(), 22, GRAY, LEFT);
-    add(inspectorStatus);
+    editorGroup.add(inspectorStatus);
+  }
+
+  function showPhase(newPhase:Int):Void
+  {
+    phase = newPhase;
+
+    final inSongs:Bool = phase == PHASE_SONGS;
+    final inDifficulties:Bool = phase == PHASE_DIFFICULTIES;
+    final inEdit:Bool = phase == PHASE_EDIT || phase == PHASE_QUIT_PROMPT;
+
+    pickerGroup.visible = inSongs || inDifficulties;
+    editorGroup.visible = inEdit;
+    FlxG.mouse.visible = inEdit ? true : false;
+
+    switch (phase)
+    {
+      case PHASE_SONGS:
+        subHeaderText.text = 'SELECT A SONG';
+        hintText.text = 'UP/DOWN: select   ENTER: open   ESC: quit';
+        pickerIndex = 0;
+        updatePickerRows();
+      case PHASE_DIFFICULTIES:
+        subHeaderText.text = 'SELECT A DIFFICULTY';
+        hintText.text = 'UP/DOWN: select   ENTER: edit   ESC: back';
+        pickerIndex = 0;
+        updatePickerRows();
+      case PHASE_EDIT:
+        subHeaderText.text = '${currentMetadata().songName}  •  $selectedVariation  •  $selectedDifficulty';
+        hintText.text = 'DRAG lane: keyframe   A/D: edit   LEFT/RIGHT: scrub   DEL: remove   P: X/Y   SPACE: preview   CTRL+Z: undo   S: save   ESC: back';
+      case PHASE_QUIT_PROMPT:
+        hintText.text = 'UNSAVED CHANGES — S: save & exit   D: discard   Q: cancel';
+    }
+  }
+
+  function updatePickerRows():Void
+  {
+    final total:Int = (phase == PHASE_SONGS) ? songIds.length : comboVariations.length;
+    final windowStart:Int = Std.int(FlxMath.bound(pickerIndex - 5, 0, Math.max(0, total - PICKER_ROWS)));
+
+    for (i in 0...PICKER_ROWS)
+    {
+      final row:FlxText = pickerRows[i];
+      final idx:Int = windowStart + i;
+
+      if (idx >= total || total == 0)
+      {
+        row.visible = false;
+        continue;
+      }
+
+      final label:String = (phase == PHASE_SONGS) ? songIds[idx].toTitleCase() : '${comboVariations[idx]}  ·  ${comboDifficulties[idx]}';
+      final isSelected:Bool = idx == pickerIndex;
+
+      row.visible = true;
+      row.text = (isSelected ? '> ' : '  ') + label;
+      row.color = isSelected ? AMBER : FlxColor.WHITE;
+    }
+  }
+
+  function handlePickerKeys():Void
+  {
+    final total:Int = (phase == PHASE_SONGS) ? songIds.length : comboVariations.length;
+    if (total == 0) return;
+
+    if (FlxG.keys.justPressed.UP)
+    {
+      pickerIndex = (pickerIndex + total - 1) % total;
+      updatePickerRows();
+    }
+    if (FlxG.keys.justPressed.DOWN)
+    {
+      pickerIndex = (pickerIndex + 1) % total;
+      updatePickerRows();
+    }
+
+    if (FlxG.keys.justPressed.ENTER)
+    {
+      if (phase == PHASE_SONGS) pickSong();
+      else pickDifficulty();
+    }
+    else if (FlxG.keys.justPressed.ESCAPE)
+    {
+      if (phase == PHASE_SONGS) exitToMainMenu();
+      else showPhase(PHASE_SONGS);
+    }
+  }
+
+  function pickSong():Void
+  {
+    songId = songIds[pickerIndex];
+    song = SongRegistry.instance.fetchEntry(songId);
+
+    if (song == null)
+    {
+      showStatus('Could not load song ($songId)');
+      return;
+    }
+
+    comboVariations = [];
+    comboDifficulties = [];
+
+    for (metadata in song.getRawMetadata())
+    {
+      if (metadata == null || metadata.playData == null || metadata.playData.difficulties == null) continue;
+      var variation:String = (metadata.variation == null || metadata.variation == '')
+        ? Constants.DEFAULT_VARIATION
+        : metadata.variation;
+
+      for (difficulty in metadata.playData.difficulties)
+      {
+        comboVariations.push(variation);
+        comboDifficulties.push(difficulty);
+      }
+    }
+
+    if (comboVariations.length == 0)
+    {
+      showStatus('Song ($songId) has no difficulties');
+      return;
+    }
+
+    showPhase(PHASE_DIFFICULTIES);
+  }
+
+  function pickDifficulty():Void
+  {
+    selectedVariation = comboVariations[pickerIndex];
+    selectedDifficulty = comboDifficulties[pickerIndex];
+
+    if (loadSongData()) showPhase(PHASE_EDIT);
+  }
+
+  function loadSongData():Bool
+  {
+    if (song == null) return false;
+
+    songMetadata = [];
+    songChartData = [];
+
+    for (metadata in song.getRawMetadata())
+    {
+      if (metadata == null) continue;
+      var variation:String = (metadata.variation == null || metadata.variation == '')
+        ? Constants.DEFAULT_VARIATION
+        : metadata.variation;
+
+      var metadataClone = metadata.clone();
+      metadataClone.variation = variation;
+      songMetadata.set(variation, metadataClone);
+
+      var chartData:Null<SongChartData> = SongRegistry.instance.parseEntryChartData(songId, variation);
+      if (chartData == null) chartData = ChartEditorImportExportHandler.buildChartDataFromSong(song, variation);
+      if (chartData != null) songChartData.set(variation, chartData);
+    }
+
+    if (currentChartData() == null)
+    {
+      showStatus('No chart data for ($songId : $selectedVariation)');
+      showPhase(PHASE_DIFFICULTIES);
+      return false;
+    }
+
+    Conductor.instance.forceBPM(null);
+    Conductor.instance.mapTimeChanges(currentMetadata().timeChanges);
+
+    playheadStep = 0;
+    previewPlaying = false;
+    propMode = 'x';
+    selectedField = 0;
+    selectedEvent = null;
+    dirty = false;
+    undoStack = [];
+
+    computeSongLength();
+    refreshEvents();
+    refreshInspector();
+    return true;
+  }
+
+  function currentMetadata():Dynamic
+  {
+    var result = songMetadata.get(selectedVariation);
+    if (result == null)
+    {
+      for (metadata in songMetadata)
+      {
+        result = metadata;
+        break;
+      }
+    }
+    return result;
+  }
+
+  function currentChartData():Null<SongChartData>
+  {
+    return songChartData.get(selectedVariation);
+  }
+
+  function currentNotes():Null<Array<SongNoteData>>
+  {
+    var chartData = currentChartData();
+    if (chartData == null || chartData.notes == null) return null;
+    return chartData.notes.get(selectedDifficulty);
+  }
+
+  function computeSongLength():Void
+  {
+    var maxTime:Float = 0;
+
+    var notes = currentNotes();
+    if (notes != null)
+    {
+      for (note in notes)
+      {
+        if (note.time > maxTime) maxTime = note.time;
+      }
+    }
+
+    var chartData = currentChartData();
+    if (chartData != null && chartData.events != null)
+    {
+      for (event in chartData.events)
+      {
+        if (event.time > maxTime) maxTime = event.time;
+      }
+    }
+
+    songLengthInSteps = Math.max(64, Conductor.instance.getTimeInSteps(maxTime) + 8);
   }
 
   override function update(elapsed:Float):Void
   {
     super.update(elapsed);
+
+    if (statusTimer > 0)
+    {
+      statusTimer -= elapsed;
+      if (statusTimer <= 0) statusText.text = '';
+    }
+
+    if (phase == PHASE_SONGS || phase == PHASE_DIFFICULTIES)
+    {
+      handlePickerKeys();
+      return;
+    }
+
+    if (phase == PHASE_QUIT_PROMPT)
+    {
+      handleQuitPromptKeys();
+      return;
+    }
 
     refreshEvents();
 
@@ -234,13 +547,13 @@ class ModchartEditorSubState extends FlxSubState
     {
       final stepsPerSecond:Float = 1000.0 / Math.max(Conductor.instance.stepLengthMs, 0.01);
       playheadStep += elapsed * stepsPerSecond;
-      final maxStep:Float = chartEditorState.songLengthInSteps;
-      if (playheadStep >= maxStep) playheadStep -= maxStep;
+      if (playheadStep >= songLengthInSteps) playheadStep -= songLengthInSteps;
     }
 
     if (FlxG.keys.justPressed.ESCAPE)
     {
-      close();
+      if (dirty) showPhase(PHASE_QUIT_PROMPT);
+      else returnToDifficulties();
       return;
     }
 
@@ -255,6 +568,36 @@ class ModchartEditorSubState extends FlxSubState
     refreshInspector();
   }
 
+  function handleQuitPromptKeys():Void
+  {
+    if (FlxG.keys.justPressed.S || FlxG.keys.justPressed.ENTER)
+    {
+      saveChart(() -> returnToDifficulties());
+    }
+    else if (FlxG.keys.justPressed.D)
+    {
+      dirty = false;
+      returnToDifficulties();
+    }
+    else if (FlxG.keys.justPressed.Q || FlxG.keys.justPressed.ESCAPE)
+    {
+      showPhase(PHASE_EDIT);
+    }
+  }
+
+  function returnToDifficulties():Void
+  {
+    previewPlaying = false;
+    FlxG.mouse.visible = false;
+    showPhase(PHASE_DIFFICULTIES);
+  }
+
+  function exitToMainMenu():Void
+  {
+    FlxG.mouse.visible = initialMouseVisible;
+    FlxG.switchState(() -> new MainMenuState());
+  }
+
   function handleScrubKeys():Void
   {
     var delta:Int = 0;
@@ -264,8 +607,7 @@ class ModchartEditorSubState extends FlxSubState
     if (delta == 0) return;
 
     playheadStep = Math.max(0, playheadStep + delta);
-    final maxStep:Float = chartEditorState.songLengthInSteps;
-    if (playheadStep > maxStep) playheadStep = maxStep;
+    if (playheadStep > songLengthInSteps) playheadStep = songLengthInSteps;
   }
 
   function handleHotkeys():Void
@@ -273,9 +615,9 @@ class ModchartEditorSubState extends FlxSubState
     if (FlxG.keys.justPressed.P)
     {
       propMode = (propMode == 'x') ? 'y' : 'x';
-      hintText.text = 'DRAG lane: keyframe   A/D: edit field   ←/→: scrub   DEL: remove   P: X/Y mode ('
+      hintText.text = 'DRAG lane: keyframe   A/D: edit   LEFT/RIGHT: scrub   DEL: remove   P: X/Y ('
         + propMode.toUpperCase()
-        + ')   SPACE: preview   ESC: close';
+        + ')   SPACE: preview   CTRL+Z: undo   S: save   ESC: back';
     }
 
     if (FlxG.keys.justPressed.SPACE)
@@ -285,10 +627,18 @@ class ModchartEditorSubState extends FlxSubState
 
     if ((FlxG.keys.justPressed.DELETE || FlxG.keys.justPressed.BACKSPACE) && selectedEvent != null)
     {
-      final toRemove:SongEventData = selectedEvent;
-      selectedEvent = null;
-      chartEditorState.performCommand(new RemoveEventsCommand([toRemove]));
+      removeEvent(selectedEvent);
       refreshInspector();
+    }
+
+    if (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.Z)
+    {
+      undo();
+    }
+
+    if ((FlxG.keys.justPressed.S && !FlxG.keys.pressed.CONTROL) || (FlxG.keys.pressed.CONTROL && FlxG.keys.justPressed.S))
+    {
+      saveChart(null);
     }
   }
 
@@ -312,7 +662,7 @@ class ModchartEditorSubState extends FlxSubState
 
     if (FlxG.keys.pressed.SHIFT) dir *= 5;
     adjustField(selectedEvent, selectedField, dir);
-    markDirty();
+    dirty = true;
     refreshInspector();
   }
 
@@ -355,7 +705,6 @@ class ModchartEditorSubState extends FlxSubState
   {
     if (FlxG.mouse.justPressed)
     {
-      didDrag = false;
       draggingEvent = false;
       retiming = false;
 
@@ -404,8 +753,7 @@ class ModchartEditorSubState extends FlxSubState
         final targetMs:Float = Conductor.instance.getStepTimeInMs(retimingStep);
         if (Math.abs(targetMs - selectedEvent.time) > 1)
         {
-          chartEditorState.performCommand(new MoveEventsCommand([selectedEvent], targetMs, true));
-          refreshEvents();
+          retimeEvent(selectedEvent, targetMs);
         }
         retiming = false;
       }
@@ -420,7 +768,6 @@ class ModchartEditorSubState extends FlxSubState
     {
       if (FlxG.mouse.pressed)
       {
-        didDrag = true;
         if (propMode == 'x')
         {
           selectedEvent.value.set('value', dragStartValue + (FlxG.mouse.x - dragStartMouseX));
@@ -429,7 +776,7 @@ class ModchartEditorSubState extends FlxSubState
         {
           selectedEvent.value.set('value', dragStartValue + (FlxG.mouse.y - dragStartMouseY));
         }
-        markDirty();
+        dirty = true;
       }
       if (FlxG.mouse.justReleased)
       {
@@ -440,6 +787,9 @@ class ModchartEditorSubState extends FlxSubState
 
   function createEvent(side:String, dir:Int, prop:String):Void
   {
+    var chartData = currentChartData();
+    if (chartData == null) return;
+
     final timeMs:Float = Conductor.instance.getStepTimeInMs(playheadStep);
     final newEvent:SongEventData = new SongEventData(timeMs, 'NoteTween', {
       side: side,
@@ -450,9 +800,111 @@ class ModchartEditorSubState extends FlxSubState
       ease: 'linear',
       easeDir: 'InOut'
     });
-    chartEditorState.performCommand(new AddEventsCommand([newEvent], false));
+
+    chartData.events.push(newEvent);
+    sortChartEvents();
+    undoStack.push(() ->
+    {
+      chartData.events.remove(newEvent);
+      refreshEvents();
+    });
+    trimUndoStack();
+    dirty = true;
     refreshEvents();
     selectEvent(newEvent);
+  }
+
+  function removeEvent(event:SongEventData):Void
+  {
+    var chartData = currentChartData();
+    if (chartData == null) return;
+
+    final index:Int = chartData.events.indexOf(event);
+    if (index < 0) return;
+
+    chartData.events.splice(index, 1);
+    undoStack.push(() ->
+    {
+      chartData.events.push(event);
+      sortChartEvents();
+      refreshEvents();
+    });
+    trimUndoStack();
+    dirty = true;
+    selectedEvent = null;
+    refreshEvents();
+  }
+
+  function retimeEvent(event:SongEventData, targetMs:Float):Void
+  {
+    final oldTime:Float = event.time;
+    event.time = targetMs;
+    sortChartEvents();
+    undoStack.push(() ->
+    {
+      event.time = oldTime;
+      sortChartEvents();
+      refreshEvents();
+    });
+    trimUndoStack();
+    dirty = true;
+    refreshEvents();
+  }
+
+  function undo():Void
+  {
+    if (undoStack.length == 0) return;
+
+    final undoOp:Void->Void = undoStack.pop();
+    undoOp();
+    dirty = true;
+    refreshEvents();
+    refreshInspector();
+  }
+
+  function trimUndoStack():Void
+  {
+    while (undoStack.length > UNDO_STACK_LIMIT)
+    {
+      undoStack.shift();
+    }
+  }
+
+  function sortChartEvents():Void
+  {
+    var chartData = currentChartData();
+    if (chartData == null || chartData.events == null) return;
+    chartData.events.sort((a, b) -> Std.int(a.time - b.time));
+  }
+
+  function saveChart(?onSaved:Void->Void):Void
+  {
+    var chartData = currentChartData();
+    if (chartData == null) return;
+
+    chartData.version = SongRegistry.SONG_CHART_DATA_VERSION;
+    chartData.generatedBy = SongRegistry.DEFAULT_GENERATEDBY;
+    final json:String = chartData.serialize();
+
+    final suffix:String = (selectedVariation == Constants.DEFAULT_VARIATION) ? '' : '-$selectedVariation';
+    final path:String = Paths.json('songs/$songId/$songId-chart$suffix');
+
+    try
+    {
+      FileUtil.writeStringToPath(path, json, Force);
+      dirty = false;
+      showStatus('Saved to $path');
+      if (onSaved != null) onSaved();
+    }
+    catch (e)
+    {
+      FileUtil.saveFile('Save Modchart Chart', Bytes.ofString(json), [FileUtil.FILE_FILTER_JSON], (savePath) ->
+      {
+        dirty = false;
+        showStatus('Saved to $savePath');
+        if (onSaved != null) onSaved();
+      }, null);
+    }
   }
 
   function selectEvent(event:SongEventData):Void
@@ -461,9 +913,23 @@ class ModchartEditorSubState extends FlxSubState
     refreshInspector();
   }
 
+  function showStatus(message:String):Void
+  {
+    statusText.text = message;
+    statusTimer = 4.0;
+    trace('[ModchartEditor] $message');
+  }
+
   function refreshEvents():Void
   {
-    currentEvents = SongDataUtils.getEventsWithKind(chartEditorState.currentSongChartEventData, ['NoteTween']);
+    var chartData = currentChartData();
+    if (chartData == null || chartData.events == null)
+    {
+      currentEvents = [];
+      return;
+    }
+
+    currentEvents = SongDataUtils.getEventsWithKind(chartData.events, ['NoteTween']);
     currentEvents.sort((a, b) -> Std.int(a.time - b.time));
   }
 
@@ -537,7 +1003,7 @@ class ModchartEditorSubState extends FlxSubState
 
   /**
    * Deterministically replay this lane's NoteTween chain up to `atStep`
-   * and return the pixel offset to preview (see design doc section 4).
+   * and return the pixel offset to preview.
    */
   function evalLaneOffset(side:String, dir:Int, prop:String, atStep:Float):Float
   {
@@ -625,10 +1091,13 @@ class ModchartEditorSubState extends FlxSubState
 
   function refreshNoteMarkers(startX:Float):Void
   {
-    final notes:Array<SongNoteData> = chartEditorState.currentSongChartData.notes.get(chartEditorState.selectedDifficulty);
+    var notes = currentNotes();
     if (notes == null)
     {
-      for (marker in noteMarkers) marker.visible = false;
+      for (marker in noteMarkers)
+      {
+        if (marker != null) marker.visible = false;
+      }
       return;
     }
 
@@ -654,7 +1123,7 @@ class ModchartEditorSubState extends FlxSubState
       {
         marker = new FlxText(0, 0, LANE_BOX, '*');
         marker.setFormat(Paths.font(), 34, FlxColor.WHITE, CENTER);
-        add(marker);
+        editorGroup.add(marker);
         marker.visible = false;
         noteMarkers[used] = marker;
       }
@@ -686,7 +1155,7 @@ class ModchartEditorSubState extends FlxSubState
     {
       final tickStep:Float = Math.floor((playheadStep - TIMELINE_STEPS / 2) / 8) * 8 + i * 8;
       final tick:FlxText = tickTexts[i];
-      if (tickStep < 0 || tickStep > chartEditorState.songLengthInSteps)
+      if (tickStep < 0 || tickStep > songLengthInSteps)
       {
         tick.visible = false;
         continue;
@@ -710,7 +1179,7 @@ class ModchartEditorSubState extends FlxSubState
       {
         diamond = new FlxSprite().makeGraphic(12, 12, AMBER);
         diamond.angle = 45;
-        add(diamond);
+        editorGroup.add(diamond);
         diamonds[i] = diamond;
       }
 
@@ -747,6 +1216,7 @@ class ModchartEditorSubState extends FlxSubState
       {
         fieldValues[i].text = '';
         fieldLabels[i].color = GRAY;
+        fieldLabels[i].text = '  ' + FIELD_NAMES[i];
       }
       return;
     }
@@ -774,17 +1244,10 @@ class ModchartEditorSubState extends FlxSubState
     }
   }
 
-  function markDirty():Void
-  {
-    chartEditorState.saveDataDirty = true;
-    chartEditorState.noteDisplayDirty = true;
-    chartEditorState.notePreviewDirty = true;
-  }
-
-  override function close():Void
+  override function destroy():Void
   {
     FlxG.mouse.visible = initialMouseVisible;
-    super.close();
+    super.destroy();
   }
 }
 #end

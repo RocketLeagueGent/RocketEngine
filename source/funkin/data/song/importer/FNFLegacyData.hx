@@ -30,6 +30,8 @@ class LegacySongData
   public var format:Null<String>; // Chart format marker ("psych_v1" = note side baked into the data value)
   @:optional
   public var events:Null<Array<Dynamic>>;
+  @:optional
+  public var disableNoteRGB:Null<Bool>; // Psych: chart opts out of note color tinting
 
   public function new()
   {

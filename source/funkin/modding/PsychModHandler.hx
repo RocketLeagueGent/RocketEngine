@@ -784,7 +784,8 @@ class PsychModHandler
           needsVoices: Reflect.field(json, 'needsVoices'),
           notes: Reflect.field(json, 'notes'),
           events: Reflect.field(json, 'events'),
-          format: Reflect.field(json, 'format')
+          format: Reflect.field(json, 'format'),
+          disableNoteRGB: Reflect.field(json, 'disableNoteRGB')
         }
       };
     }

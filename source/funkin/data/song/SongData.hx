@@ -571,6 +571,13 @@ class SongChartData implements ICloneable<SongChartData>
   public var generatedBy:String;
 
   /**
+   * Psych 1.0.4 chart flag: render notes without the note-color tint stages
+   * (pre-colored mod art). Absent (null) on V-Slice charts; null values are
+   * omitted from serialized output.
+   */
+  public var disableNoteRGB:Null<Bool>;
+
+  /**
    * Defaults to `Constants.DEFAULT_VARIATION`. Populated later.
    */
   @:jignored
@@ -649,6 +656,7 @@ class SongChartData implements ICloneable<SongChartData>
     var result:SongChartData = new SongChartData(this.scrollSpeed.clone(), eventDataClone, noteDataClone);
     result.version = this.version;
     result.generatedBy = this.generatedBy;
+    result.disableNoteRGB = this.disableNoteRGB;
     result.variation = this.variation;
 
     return result;

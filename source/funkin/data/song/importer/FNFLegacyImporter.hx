@@ -103,6 +103,9 @@ class FNFLegacyImporter
     // Import event data.
     songChartData.events = rebuildEventData(songData);
 
+    // Psych 1.0.4 chart flag: opt out of note color tinting (pre-colored art).
+    songChartData.disableNoteRGB = songData.song?.disableNoteRGB;
+
     switch (songData.song.speed)
     {
       case Left(speed):

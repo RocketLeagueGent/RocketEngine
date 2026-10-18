@@ -823,11 +823,14 @@ class PlayState extends MusicBeatSubState
 
     // Strumlines
     final startingScrollSpeed:Float = GameplayModifiers.effectiveScrollSpeed(currentChart?.scrollSpeed ?? 1.0);
+    // Psych `disableNoteRGB`: this chart ships pre-colored art, so skip both
+    // note-color tint stages (user HSV offsets and Psych arrowRGB alike).
+    final applyNoteColors:Bool = currentChart?.disableNoteRGB != true;
     playerStrumline = new Strumline(noteStyle, !isBotPlayMode, startingScrollSpeed);
-    playerStrumline.applyPlayerColors = true;
+    playerStrumline.applyPlayerColors = applyNoteColors;
     playerStrumline.refreshNoteColors();
     opponentStrumline = new Strumline(noteStyle, false, startingScrollSpeed);
-    opponentStrumline.applyPlayerColors = true;
+    opponentStrumline.applyPlayerColors = applyNoteColors;
     opponentStrumline.refreshNoteColors();
 
     // Healthbar

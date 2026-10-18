@@ -483,6 +483,7 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
       // Add the chart data to the difficulty.
       difficulty.notes = chartNotes.get(diffId) ?? [];
       difficulty.scrollSpeed = chartData.getScrollSpeed(diffId) ?? 1.0;
+      difficulty.disableNoteRGB = chartData.disableNoteRGB;
 
       difficulty.events = chartData.events;
     }
@@ -955,6 +956,12 @@ class SongDifficulty
   public var difficultyRating:Int = 0;
   public var album:Null<String> = null;
   public var stickerPack:Null<String> = null;
+
+  /**
+   * Psych 1.0.4 chart flag: this chart renders notes without the note-color
+   * tint stages (pre-colored mod art). Null when the chart doesn't set it.
+   */
+  public var disableNoteRGB:Null<Bool> = null;
 
   public function new(song:Song, diffId:String, variation:String)
   {

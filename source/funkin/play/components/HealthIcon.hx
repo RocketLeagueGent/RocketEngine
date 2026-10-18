@@ -17,8 +17,9 @@ import funkin.util.MathUtil;
  *   rather than relying on PlayState to command it.
  * - The health icon now supports animations.
  * 	 - The health icon will now search for a SparrowV2 (XML) spritesheet, and use that for rendering if it can.
- * 	 - If it can't find a spritesheet, it will the old format; a two-frame 300x150 image.
- *   - If the spritesheet is found, the health icon will attempt to load and use the following animations as appropriate:
+ * 	 - If it can't find a spritesheet, it will use the old format: a frame-sliced image where frame 0 is idle,
+ *     frame 1 is losing, and frame 2 (when present) is winning, matching Leather Engine's icon convention.
+ *   - If the spritesheet is found, frame names are matched case-insensitively to the following animations as appropriate:
  * 		 - `idle`, `winning`, `losing`, `toWinning`, `fromWinning`, `toLosing`, `fromLosing`
  * - The health icon is now easier to control via scripts.
  * 	 - Set `autoUpdate` to false to prevent the health icon from changing its own animations.
@@ -390,69 +391,143 @@ class HealthIcon extends FunkinSprite
   }
 
   /**
-   * Load health icon animations from a Sparrow XML file (the kind used by characters)
-   * Note that this is looking for SPECIFIC animation names, so you may need to modify the XML.
-   * @param charId
+   * Load health icon animations from a Sparrow XML file (the kind used by characters).
+   * Frame names are matched case-insensitively by keyword, so sheets using V-Slice names
+   * (`idle0000`, `winning0000`) and sheets with prefixed names (`bf idle0000`, Leather Engine
+   * style) both resolve onto the state machine. When no idle frames are named, the remaining
+   * frames loop as idle, mirroring Leather Engine's whole-sheet animated icons.
    */
   function loadAnimationNew():Void
   {
-    this.animation.addByPrefix(Idle, Idle, 24, true);
-    this.animation.addByPrefix(Winning, Winning, 24, true);
-    this.animation.addByPrefix(Losing, Losing, 24, true);
-    this.animation.addByPrefix(ToWinning, ToWinning, 24, false);
-    this.animation.addByPrefix(ToLosing, ToLosing, 24, false);
-    this.animation.addByPrefix(FromWinning, FromWinning, 24, false);
-    this.animation.addByPrefix(FromLosing, FromLosing, 24, false);
+    final allFrames = this.frames?.frames ?? [];
+
+    final idle:Array<Int> = [];
+    final winning:Array<Int> = [];
+    final losing:Array<Int> = [];
+    final toWinning:Array<Int> = [];
+    final fromWinning:Array<Int> = [];
+    final toLosing:Array<Int> = [];
+    final fromLosing:Array<Int> = [];
+    final stray:Array<Int> = [];
+
+    for (i in 0...allFrames.length)
+    {
+      final frameName:Null<String> = allFrames[i].name;
+      final name:String = (frameName ?? '').toLowerCase();
+      if (name.contains('towinning')) toWinning.push(i);
+      else if (name.contains('fromwinning')) fromWinning.push(i);
+      else if (name.contains('tolosing')) toLosing.push(i);
+      else if (name.contains('fromlosing')) fromLosing.push(i);
+      else if (name.contains('winning')) winning.push(i);
+      else if (name.contains('losing')) losing.push(i);
+      else if (name.contains('idle')) idle.push(i);
+      else stray.push(i);
+    }
+
+    final idleFrames:Array<Int> = idle.length > 0 ? idle : (stray.length > 0 ? stray : [for (i in 0...allFrames.length) i]);
+
+    addIconAnimation(Idle, idleFrames, true);
+    addIconAnimation(Winning, winning, true);
+    addIconAnimation(Losing, losing, true);
+    addIconAnimation(ToWinning, toWinning, false);
+    addIconAnimation(ToLosing, toLosing, false);
+    addIconAnimation(FromWinning, fromWinning, false);
+    addIconAnimation(FromLosing, fromLosing, false);
   }
 
   /**
-   * Load health icon animations using the legacy format.
-   * Simply assumes two icons, the idle and losing icons.
-   * @param charId
+   * Registers an icon animation when the matched frame list isn't empty.
+   * @param name The animation name (a `HealthIconState` value).
+   * @param indices The matched frame indices, in playback order.
+   * @param looped Whether the animation loops.
+   */
+  function addIconAnimation(name:String, indices:Array<Int>, looped:Bool):Void
+  {
+    if (indices.length == 0) return;
+    this.animation.add(name, indices, 24, looped, false);
+  }
+
+  /**
+   * Load health icon animations using the legacy frame-sliced format.
+   * Frame 0 is the idle face, frame 1 the losing face, and frame 2 (when the sheet has
+   * three frames) the winning face, matching Leather Engine's icon convention.
    */
   function loadAnimationOld():Void
   {
     // Don't flip BF's icon here! That's done later.
     this.animation.add(Idle, [0], 0, false, false);
-    this.animation.add(Losing, [1], 0, false, false);
+    if (animation.numFrames >= 2)
+    {
+      this.animation.add(Losing, [1], 0, false, false);
+    }
     if (animation.numFrames >= 3)
     {
       this.animation.add(Winning, [2], 0, false, false);
     }
   }
 
-  function iconExists(charId:String):Bool
+  /**
+   * Resolves the asset key (relative to `images/`) of a character's icon graphic.
+   * The standard `icons/icon-<char>` name wins, then the alternate names Leather Engine
+   * mods use: `icons/<char>-icons` and `icons/<char>`.
+   * @param charId The character ID to find an icon for.
+   * @return The first matching asset key, or `null` when the character has no icon.
+   */
+  function resolveIconKey(charId:String):Null<String>
   {
-    return Assets.exists(Paths.image('icons/icon-$charId'));
+    for (key in ['icons/icon-$charId', 'icons/$charId-icons', 'icons/$charId'])
+    {
+      if (Assets.exists(Paths.image(key))) return key;
+    }
+    return null;
   }
 
-  function isNewSpritesheet(charId:String):Bool
+  /**
+   * Whether the given icon asset key has a Sparrow XML spritesheet beside its PNG.
+   * @param iconKey The asset key returned by `resolveIconKey`.
+   */
+  function isNewSpritesheet(iconKey:String):Bool
   {
-    return Assets.exists(Paths.file('images/icons/icon-$characterId.xml'));
+    return Assets.exists(Paths.file('images/$iconKey.xml'));
   }
 
+  /**
+   * Loads the icon graphic for a character, falling back to the default placeholder
+   * when the character has no icon. Legacy sheets are sliced into frame-sized cells;
+   * a sheet whose size isn't a multiple of the frame size is shown whole.
+   * @param charId
+   */
   function loadCharacter(charId:Null<String>):Void
   {
-    if (charId == null || !iconExists(charId))
+    var iconKey:Null<String> = charId == null ? null : resolveIconKey(charId);
+
+    if (iconKey == null)
     {
       FlxG.log.warn('No icon for character: $charId : using default placeholder face instead!');
       characterId = Constants.DEFAULT_HEALTH_ICON;
-      charId = characterId;
+      iconKey = resolveIconKey(characterId);
     }
+    if (iconKey == null) return;
 
-    isLegacyStyle = !isNewSpritesheet(charId);
+    isLegacyStyle = !isNewSpritesheet(iconKey);
 
     trace('Loading health icon for character: $charId (legacy: $isLegacyStyle)');
 
     if (!isLegacyStyle)
     {
-      loadSparrow('icons/icon-$charId');
+      loadSparrow(iconKey);
 
       loadAnimationNew();
     }
     else
     {
-      loadGraphic(Paths.image('icons/icon-$charId'), true, isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE, isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE);
+      final frameSize:Int = isPixel ? PIXEL_ICON_SIZE : HEALTH_ICON_SIZE;
+      loadGraphic(Paths.image(iconKey), true, frameSize, frameSize);
+
+      if (animation.numFrames == 0)
+      {
+        loadGraphic(Paths.image(iconKey));
+      }
 
       loadAnimationOld();
     }

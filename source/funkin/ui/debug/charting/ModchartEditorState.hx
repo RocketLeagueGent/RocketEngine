@@ -1,6 +1,6 @@
-#if FEATURE_CHART_EDITOR
-package funkin.ui.debug;
+package funkin.ui.debug.charting;
 
+#if FEATURE_CHART_EDITOR
 import flixel.FlxG;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup;

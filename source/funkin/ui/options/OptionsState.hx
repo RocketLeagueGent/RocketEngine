@@ -48,6 +48,12 @@ class OptionsState extends MusicBeatState
 
   public static var rememberedSelectedIndex:Int = 0;
 
+  /**
+   * Page to open on the next `create()` (e.g. the main menu's MODS button).
+   * Consumed on use; null opens the standard options root page.
+   */
+  public static var initialPage:Null<OptionsMenuPageName> = null;
+
   override function create():Void
   {
     instance = this;
@@ -107,6 +113,13 @@ class OptionsState extends MusicBeatState
       controls.onExit.add(exitToMainMenu);
       optionsCodex.setPage(Controls);
       #end
+    }
+
+    // Direct-entry page (e.g. the main menu's MODS button); consumed on use.
+    if (initialPage != null)
+    {
+      optionsCodex.setPage(initialPage);
+      initialPage = null;
     }
 
     super.create();

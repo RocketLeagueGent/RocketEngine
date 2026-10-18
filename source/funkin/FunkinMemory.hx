@@ -70,7 +70,12 @@ class FunkinMemory
 
     // Main menu item atlases as MainMenuState resolves them
     // (story_mode -> storymode, achievements -> awards, options -> menu_options).
-    for (menuItem in ['storymode', 'freeplay', 'credits', 'awards', 'menu_options'])
+    var menuItemAtlases:Array<String> = ['storymode', 'freeplay', 'credits', 'awards', 'menu_options'];
+    #if desktop
+    // MODS banner ships with the assets; skip quietly if a build lacks it.
+    if (openfl.Assets.exists(Paths.image('mainmenu/menu_mods'))) menuItemAtlases.push('menu_mods');
+    #end
+    for (menuItem in menuItemAtlases)
     {
       permanentCacheTexture(Paths.image('mainmenu/$menuItem'));
     }

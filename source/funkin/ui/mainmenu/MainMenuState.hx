@@ -73,6 +73,9 @@ class MainMenuState extends MusicBeatState
   var optionShit:Array<String> = [
     'story_mode',
     'freeplay',
+    #if desktop
+    'mods',
+    #end
     'credits'
   ];
 
@@ -258,6 +261,8 @@ class MainMenuState extends MusicBeatState
         return 'awards';
       case 'options':
         return 'menu_options';
+      case 'mods':
+        return 'menu_mods';
       default:
         return option;
     }
@@ -489,6 +494,13 @@ class MainMenuState extends MusicBeatState
 
         case 'options':
           startExitState(() -> new funkin.ui.options.OptionsState());
+
+        #if desktop
+        case 'mods':
+          // Jump straight into the options Mods page (Psych's main menu mods button).
+          funkin.ui.options.OptionsState.initialPage = funkin.ui.options.OptionsState.OptionsMenuPageName.Mods;
+          startExitState(() -> new funkin.ui.options.OptionsState());
+        #end
 
         default:
           trace('Menu Item ${option} doesn\'t do anything');

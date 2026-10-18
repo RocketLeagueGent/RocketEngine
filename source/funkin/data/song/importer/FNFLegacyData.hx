@@ -31,7 +31,7 @@ class LegacySongData
   @:optional
   public var events:Null<Array<Dynamic>>;
   @:optional
-  public var disableNoteRGB:Null<Bool>; // Psych: chart opts out of note color tinting
+  public var disableNoteRGB:Null<Bool> = null; // Psych: chart opts out of note color tinting
 
   public function new()
   {

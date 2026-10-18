@@ -575,7 +575,8 @@ class SongChartData implements ICloneable<SongChartData>
    * (pre-colored mod art). Absent (null) on V-Slice charts; null values are
    * omitted from serialized output.
    */
-  public var disableNoteRGB:Null<Bool>;
+  @:optional
+  public var disableNoteRGB:Null<Bool> = null;
 
   /**
    * Defaults to `Constants.DEFAULT_VARIATION`. Populated later.

@@ -182,6 +182,27 @@ class GameplayModifiers
   }
 
   /**
+   * Psych key: `pbs` (Solar "Play Both Sides"). The player controls BOTH
+   * strumlines with the same keys: opponent notes are input-judged and count
+   * for score, health and misses.
+   * @default `false`
+   */
+  public static var playBothSides(get, set):Bool;
+
+  static function get_playBothSides():Bool
+  {
+    return Save?.instance?.options?.gameplayPlayBothSides ?? false;
+  }
+
+  static function set_playBothSides(value:Bool):Bool
+  {
+    var save:Save = Save.instance;
+    save.options.gameplayPlayBothSides = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * Resolve the scroll speed strumlines should use, honoring the scroll type.
    * Psych: `songSpeed = chart.speed * scrollspeed`, or `songSpeed = scrollspeed` when constant.
    */
@@ -204,5 +225,6 @@ class GameplayModifiers
     instakill = false;
     practice = false;
     botplay = false;
+    playBothSides = false;
   }
 }

@@ -395,6 +395,9 @@ class PlayState extends MusicBeatSubState
    */
   public var isBotPlayMode:Bool = false;
 
+  /** Play Both Sides (`pbs`): the player controls the opponent strumline as well. */
+  public var isPlayBothSides:Bool = false;
+
   /**
    * Whether the results screen should show up before returning to the chart editor.
    */
@@ -780,6 +783,7 @@ class PlayState extends MusicBeatSubState
     if (params.targetInstrumental != null) currentInstrumental = params.targetInstrumental;
     isPracticeMode = params.practiceMode ?? GameplayModifiers.practice;
     isBotPlayMode = params.botPlayMode ?? GameplayModifiers.botplay;
+    isPlayBothSides = GameplayModifiers.playBothSides;
     isPlaytestResults = params.playtestResults ?? false;
     isMinimalMode = params.minimalMode ?? false;
     startTimestamp = params.startTimestamp ?? 0.0;
@@ -829,7 +833,7 @@ class PlayState extends MusicBeatSubState
     playerStrumline = new Strumline(noteStyle, !isBotPlayMode, startingScrollSpeed);
     playerStrumline.applyPlayerColors = applyNoteColors;
     playerStrumline.refreshNoteColors();
-    opponentStrumline = new Strumline(noteStyle, false, startingScrollSpeed);
+    opponentStrumline = new Strumline(noteStyle, isPlayBothSides && !isBotPlayMode, startingScrollSpeed);
     opponentStrumline.applyPlayerColors = applyNoteColors;
     opponentStrumline.refreshNoteColors();
 
@@ -2760,10 +2764,13 @@ class PlayState extends MusicBeatSubState
     if (playerStrumline.notes?.members == null || opponentStrumline.notes?.members == null) return;
 
     // Process notes on the opponent's side.
+    // With Play Both Sides the player controls this side too, so notes become
+    // input-judged (and missable) exactly like the player side.
+    final opponentControlled:Bool = isPlayBothSides && !isBotPlayMode;
     for (note in opponentStrumline.notes.members)
     {
       if (note == null || !note.alive) continue;
-      var r = GRhythmUtil.processWindow(note, false);
+      var r = GRhythmUtil.processWindow(note, opponentControlled);
       if (r.botplayHit)
       {
         var event:NoteScriptEvent = new HitNoteScriptEvent(note, 0.0, 0, 'perfect', false, 0);
@@ -2790,6 +2797,29 @@ class PlayState extends MusicBeatSubState
         {
           opponentStrumline.playNoteHoldCover(note.holdNoteSprite);
         }
+      }
+      if (!r.cont) continue;
+
+      // Play Both Sides: the player can miss opponent-side notes.
+      if (note.hasMissed && !note.handledMiss)
+      {
+        // Botplay never misses: swallow the miss entirely.
+        if (isBotPlayMode)
+        {
+          note.handledMiss = true;
+          continue;
+        }
+
+        // Call an event to allow canceling the note miss.
+        var event:NoteScriptEvent = new NoteScriptEvent(NOTE_MISS, note, Constants.HEALTH_MISS_PENALTY, Highscore.tallies.combo, true);
+        dispatchEvent(event);
+
+        // Calling event.cancelEvent() skips all the other logic! Neat!
+        if (event.eventCanceled) continue;
+
+        onNoteMiss(note, event.playSound, event.healthChange);
+
+        note.handledMiss = true;
       }
     }
 
@@ -3007,6 +3037,13 @@ class PlayState extends MusicBeatSubState
 
     for (note in notesInRange) notesByDirection[note.direction].push(note);
 
+    // Play Both Sides: the player also judges the opponent strumline with the same keys.
+    final bothSides:Bool = isPlayBothSides && !isBotPlayMode;
+    var oppNotesInRange:Array<NoteSprite> = bothSides ? opponentStrumline.getNotesMayHit() : [];
+    var oppNotesByDirection:Array<Array<NoteSprite>> = [[], [], [], []];
+
+    for (note in oppNotesInRange) oppNotesByDirection[note.direction].push(note);
+
     while (inputPressQueue.length > 0)
     {
       var input:Null<PreciseInputEvent> = inputPressQueue.shift();
@@ -3017,25 +3054,29 @@ class PlayState extends MusicBeatSubState
 
       playerStrumline.pressKey(input.noteDirection, input.keyCode);
 
+      if (bothSides) opponentStrumline.pressKey(input.noteDirection, input.keyCode);
+
       // Don't credit or penalize inputs in Bot Play.
       if (isBotPlayMode) continue;
 
       var notesInDirection:Array<NoteSprite> = notesByDirection[input.noteDirection];
+      var oppNotesInDirection:Array<NoteSprite> = oppNotesByDirection[input.noteDirection];
+      final anyNotesInDirection:Bool = notesInDirection.length > 0 || oppNotesInDirection.length > 0;
 
       #if FEATURE_GHOST_TAPPING
-      if ((!playerStrumline.mayGhostTap()) && notesInDirection.length == 0 && !isAlreadyHeld)
+      if ((!playerStrumline.mayGhostTap()) && !anyNotesInDirection && !isAlreadyHeld)
       #else
-      if (notesInDirection.length == 0 && !isAlreadyHeld)
+      if (!anyNotesInDirection && !isAlreadyHeld)
       #end
       {
         // Pressed a wrong key with no notes nearby.
         // Perform a ghost miss (anti-spam).
-        ghostNoteMiss(input.noteDirection, notesInRange.length > 0);
+        ghostNoteMiss(input.noteDirection, notesInRange.length > 0 || oppNotesInRange.length > 0);
 
         // Play the strumline animation.
         playerStrumline.playPress(input.noteDirection);
       }
-      else if (notesInDirection.length == 0)
+      else if (!anyNotesInDirection)
       {
         // The direction is already held by another key; this press is redundant, not a miss.
 
@@ -3047,15 +3088,35 @@ class PlayState extends MusicBeatSubState
         // Choose the first note, deprioritizing low priority notes.
         var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority);
         if (targetNote == null) targetNote = notesInDirection[0];
-        if (targetNote == null) continue;
+        if (targetNote != null)
+        {
+          // Judge and hit the note.
+          goodNoteHit(targetNote, input);
 
-        // Judge and hit the note.
-        goodNoteHit(targetNote, input);
+          notesInDirection.remove(targetNote);
 
-        notesInDirection.remove(targetNote);
+          // Play the strumline animation.
+          playerStrumline.playConfirm(input.noteDirection);
+        }
+        else
+        {
+          // The player side had nothing in range; keep the receptor feedback anyway.
+          playerStrumline.playPress(input.noteDirection);
+        }
 
-        // Play the strumline animation.
-        playerStrumline.playConfirm(input.noteDirection);
+        if (bothSides)
+        {
+          var targetOppNote:Null<NoteSprite> = oppNotesInDirection.find((note) -> !note.lowPriority);
+          if (targetOppNote == null) targetOppNote = oppNotesInDirection[0];
+          if (targetOppNote != null)
+          {
+            goodNoteHit(targetOppNote, input, opponentStrumline);
+
+            oppNotesInDirection.remove(targetOppNote);
+
+            opponentStrumline.playConfirm(input.noteDirection);
+          }
+        }
       }
     }
 
@@ -3068,6 +3129,12 @@ class PlayState extends MusicBeatSubState
       playerStrumline.playStatic(input.noteDirection);
 
       playerStrumline.releaseKey(input.noteDirection, input.keyCode);
+
+      if (isPlayBothSides && !isBotPlayMode)
+      {
+        opponentStrumline.playStatic(input.noteDirection);
+        opponentStrumline.releaseKey(input.noteDirection, input.keyCode);
+      }
     }
 
     playerStrumline.noteVibrations.tryNoteVibration();
@@ -3076,8 +3143,10 @@ class PlayState extends MusicBeatSubState
   // TEMP DEBUG: "correct hits count as misses" diagnosis — logs the first 30 hits (strip before commit).
   var dbgHitCount:Int = 0;
 
-  function goodNoteHit(note:NoteSprite, input:PreciseInputEvent):Void
+  function goodNoteHit(note:NoteSprite, input:PreciseInputEvent, ?strumline:Strumline):Void
   {
+    if (strumline == null) strumline = playerStrumline;
+
     // Calculate the input latency (do this as late as possible).
     // trace('Compare: ${PreciseInputManager.getCurrentTimestamp()} - ${input.timestamp}');
     var inputLatencyNs:Int64 = PreciseInputManager.getCurrentTimestamp() - input.timestamp;
@@ -3127,13 +3196,25 @@ class PlayState extends MusicBeatSubState
     funkin.util.HitsoundUtil.playHitsound();
 
     // Display the hit on the strums
-    playerStrumline.hitNote(note, !event.isComboBreak);
-    if (event.doesNotesplash) playerStrumline.playNoteSplash(note.noteData.getDirection());
-    if (note.isHoldNote && note.holdNoteSprite != null) playerStrumline.playNoteHoldCover(note.holdNoteSprite);
+    strumline.hitNote(note, !event.isComboBreak);
+    if (event.doesNotesplash) strumline.playNoteSplash(note.noteData.getDirection());
+    if (note.isHoldNote && note.holdNoteSprite != null) strumline.playNoteHoldCover(note.holdNoteSprite);
     if (vocals != null)
     {
-      if (vocals.legacyVoiceSystem && !vocals.legacyVoiceUsesPlayer) vocals.opponentVolume = opponentVocalsVolume;
-      vocals.playerVolume = playerVocalsVolume;
+      if (strumline == opponentStrumline)
+      {
+        // Play Both Sides: hitting an opponent note is the opponent's vocal cue.
+        if (vocals.legacyVoiceSystem)
+        {
+          if (vocals.legacyVoiceUsesPlayer) vocals.playerVolume = playerVocalsVolume;
+          else vocals.opponentVolume = opponentVocalsVolume;
+        }
+      }
+      else
+      {
+        if (vocals.legacyVoiceSystem && !vocals.legacyVoiceUsesPlayer) vocals.opponentVolume = opponentVocalsVolume;
+        vocals.playerVolume = playerVocalsVolume;
+      }
     }
 
     // Display the combo meter and add the calculation to the score.

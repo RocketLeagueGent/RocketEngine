@@ -172,6 +172,7 @@ class Save implements ConsoleClass
         gameplayInstakill: false,
         gameplayPractice: false,
         gameplayBotplay: false,
+        gameplayPlayBothSides: false,
         arrowHSV: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
         arrowRGB: [for (row in DEFAULT_ARROW_RGB) row.copy()],
         arrowRGBPixel: [for (row in DEFAULT_ARROW_RGB_PIXEL) row.copy()],
@@ -1371,6 +1372,13 @@ typedef SaveDataOptions =
    * @default `false`
    */
   var gameplayBotplay:Bool;
+
+  /**
+   * Psych gameplay modifier: Play Both Sides (`pbs`) — the player controls both
+   * strumlines; opponent notes are input-judged and count for score and health.
+   * @default `false`
+   */
+  var gameplayPlayBothSides:Bool;
 
   /**
    * Engine note color offsets: per-direction HSV shifts applied on top of the

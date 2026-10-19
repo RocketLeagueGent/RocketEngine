@@ -347,6 +347,20 @@ class GameplayModifiersSubState extends FlxSubState
         },
       },
       {
+        name: 'Play Both Sides',
+        kind: 'bool',
+        step: 0,
+        decimals: 0,
+        suffix: '',
+        values: [],
+        desc: 'You control both strumlines with the same keys. Opponent notes are judged as yours: hitting them scores, missing them hurts.',
+        read: () -> GameplayModifiers.playBothSides,
+        write: (value:Dynamic) ->
+        {
+          GameplayModifiers.playBothSides = value == true;
+        },
+      },
+      {
         name: 'Practice Mode',
         kind: 'bool',
         step: 0,

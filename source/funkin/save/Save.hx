@@ -160,6 +160,8 @@ class Save implements ConsoleClass
         strumlineBackgroundOpacity: 0,
         autoFullscreen: false,
         globalOffset: 0,
+        hitsoundVolume: 0,
+        hitsoundType: 'Classic',
         audioVisualOffset: 0,
         unlockedFramerate: false,
         gameplayScrollSpeed: 1,
@@ -1296,6 +1298,18 @@ typedef SaveDataOptions =
    * @default `0`
    */
   var globalOffset:Int;
+
+  /**
+   * The volume of gameplay hitsounds, from 0 to 100. `0` disables hitsounds.
+   * @default `0`
+   */
+  var hitsoundVolume:Int;
+
+  /**
+   * Which hitsound to play on note hits. Matches a `sounds/hitsound-<name>` asset.
+   * @default `Classic`
+   */
+  var hitsoundType:String;
 
   /**
    * Unused !!

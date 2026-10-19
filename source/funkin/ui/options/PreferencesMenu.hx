@@ -180,6 +180,18 @@ class PreferencesMenu extends Page<OptionsState.OptionsMenuPageName>
     {
       Preferences.subtitles = value;
     }, Preferences.subtitles);
+    createPrefItemPercentage('Hitsound Volume', 'Play a sound effect when you hit a note. Set to 0% to disable hitsounds.', function(value:Int):Void
+    {
+      Preferences.hitsoundVolume = value;
+    }, Preferences.hitsoundVolume);
+    var hitsoundTypes:Map<String, String> = [for (name in funkin.util.HitsoundUtil.listTypes()) name => name];
+    if (!hitsoundTypes.exists(Preferences.hitsoundType)) Preferences.hitsoundType = 'Classic';
+    createPrefItemEnum('Hitsound Type',
+      'Which sound plays when you hit a note. To add your own, drop a hitsound-<name>.ogg file into any mod\'s sounds folder.',
+      hitsoundTypes, function(key:String, value:String):Void
+      {
+        Preferences.hitsoundType = value;
+      }, Preferences.hitsoundType);
     #if FEATURE_DEBUG_DISPLAY
     // note: technically we can do DebugDisplayMode.Advanced => DebugDisplayMode.Advanced, etc. here, but that's a bit headache inducing.
     createPrefItemEnum('Debug Display', 'When enabled, FPS and other debug stats are displayed.', [

@@ -833,6 +833,8 @@ class PlayState extends MusicBeatSubState
     opponentStrumline.applyPlayerColors = applyNoteColors;
     opponentStrumline.refreshNoteColors();
 
+    funkin.util.HitsoundUtil.precache();
+
     // Healthbar
     healthBarBG = FunkinSprite.create(0, 0, 'healthBar');
     healthBar = new FlxBar(0, 0, RIGHT_TO_LEFT, Std.int(healthBarBG.width - 8), Std.int(healthBarBG.height - 8), null, 0, 2);
@@ -2838,6 +2840,9 @@ class PlayState extends MusicBeatSubState
         // Calling event.cancelEvent() skips all the other logic! Neat!
         if (event.eventCanceled) continue;
 
+        // Solar parity: hitsounds also play during botplay.
+        funkin.util.HitsoundUtil.playHitsound();
+
         // Command the bot to hit the note on time.
         // NOTE: This is what handles the strumline and cleaning up the note itself!
         playerStrumline.hitNote(note);
@@ -3118,6 +3123,9 @@ class PlayState extends MusicBeatSubState
 
     // Calling event.cancelEvent() skips all the other logic! Neat!
     if (event.eventCanceled) return;
+
+    funkin.util.HitsoundUtil.playHitsound();
+
     // Display the hit on the strums
     playerStrumline.hitNote(note, !event.isComboBreak);
     if (event.doesNotesplash) playerStrumline.playNoteSplash(note.noteData.getDirection());

@@ -374,6 +374,46 @@ class Preferences
   }
 
   /**
+   * The volume of gameplay hitsounds, from 0 to 100.
+   * `0` disables hitsounds.
+   * @default `0`
+   */
+  public static var hitsoundVolume(get, set):Int;
+
+  static function get_hitsoundVolume():Int
+  {
+    return Save?.instance?.options?.hitsoundVolume ?? 0;
+  }
+
+  static function set_hitsoundVolume(value:Int):Int
+  {
+    var save:Save = Save.instance;
+    save.options.hitsoundVolume = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
+   * Which hitsound to play when hitting notes. Matches a `sounds/hitsound-<name>`
+   * asset; custom hitsounds dropped into a mod's sounds folder also appear here.
+   * @default `Classic`
+   */
+  public static var hitsoundType(get, set):String;
+
+  static function get_hitsoundType():String
+  {
+    return Save?.instance?.options?.hitsoundType ?? 'Classic';
+  }
+
+  static function set_hitsoundType(value:String):String
+  {
+    var save:Save = Save.instance;
+    save.options.hitsoundType = value;
+    Save.system.flush();
+    return value;
+  }
+
+  /**
    * If enabled, the game will utilize VSync (or adaptive VSync) on startup.
    * @default `OFF`
    */

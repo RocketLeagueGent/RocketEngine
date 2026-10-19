@@ -94,8 +94,9 @@ class HealthIcon extends FunkinSprite
 
   /**
    * At this amount of health, play the Winning animation instead of the idle.
+   * Matches the health bar flip so the winning face is reachable in real play.
    */
-  static final WINNING_THRESHOLD:Float = 0.8 * 2;
+  static final WINNING_THRESHOLD:Float = 0.5 * 2;
 
   /**
    * At this amount of health, play the Losing animation instead of the idle.

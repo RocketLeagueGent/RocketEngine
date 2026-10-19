@@ -1385,7 +1385,7 @@ class PlayState extends MusicBeatSubState
 
     justUnpaused = false;
     #if !mobile
-    if (Preferences.autoPause) FlxG.autoPause = !mayPauseGame;
+    if (Preferences.autoPause && !funkin.InitState.forceNoAutoPause) FlxG.autoPause = !mayPauseGame;
     #end
   }
 
@@ -1933,7 +1933,7 @@ class PlayState extends MusicBeatSubState
     #end
 
     #if !mobile
-    FlxG.autoPause = Preferences.autoPause;
+    FlxG.autoPause = Preferences.autoPause && !funkin.InitState.forceNoAutoPause;
     #end
 
     super.destroy();

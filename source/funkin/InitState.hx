@@ -52,6 +52,12 @@ import funkin.ui.debug.playtest.ChartPlaytestMenu;
 class InitState extends FlxState
 {
   /**
+   * Driver support: when the `nofocuspause.flag` file was present at boot,
+   * every later `FlxG.autoPause` re-application respects this override.
+   */
+  public static var forceNoAutoPause:Bool = false;
+
+  /**
    * Simply states whether the "core stuff" is ready or not.
    * This is used to prevent re-initialization of specific core features.
    */
@@ -72,6 +78,18 @@ class InitState extends FlxState
 
     // Load controls from save data.
     PlayerSettings.init();
+
+    #if debug
+    // Driver support: a `silent.flag` file next to the executable boots the game fully muted.
+    if (sys.FileSystem.exists('silent.flag')) FlxG.sound.muted = true;
+    // Driver support: a `nofocuspause.flag` file next to the executable disables the
+    // pause-on-unfocus behavior so the game can be driven without input focus.
+    if (sys.FileSystem.exists('nofocuspause.flag'))
+    {
+      forceNoAutoPause = true;
+      FlxG.autoPause = false;
+    }
+    #end
 
     startGame();
   }

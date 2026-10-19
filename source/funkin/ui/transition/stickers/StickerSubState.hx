@@ -115,7 +115,7 @@ class StickerSubState extends MusicBeatSubState
     {
       #if !mobile
       // Re-enable autoPause if it was disabled
-      FlxG.autoPause = Preferences.autoPause;
+      FlxG.autoPause = Preferences.autoPause && !funkin.InitState.forceNoAutoPause;
       #end
       regenStickers();
     }

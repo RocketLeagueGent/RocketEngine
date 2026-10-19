@@ -3063,11 +3063,17 @@ class PlayState extends MusicBeatSubState
       var oppNotesInDirection:Array<NoteSprite> = oppNotesByDirection[input.noteDirection];
       final anyNotesInDirection:Bool = notesInDirection.length > 0 || oppNotesInDirection.length > 0;
 
+      // In both-sides mode the player only tracks the side that is currently singing, so
+      // accidental (empty) presses are always forgiven. This keeps the feel smooth and makes
+      // ghost-tapping consistent between the two strumlines.
       #if FEATURE_GHOST_TAPPING
-      if ((!playerStrumline.mayGhostTap()) && !anyNotesInDirection && !isAlreadyHeld)
+      final shouldGhostMiss:Bool = bothSides ? false
+        : ((!playerStrumline.mayGhostTap()) && !anyNotesInDirection && !isAlreadyHeld);
       #else
-      if (!anyNotesInDirection && !isAlreadyHeld)
+      final shouldGhostMiss:Bool = !bothSides && !anyNotesInDirection && !isAlreadyHeld;
       #end
+
+      if (shouldGhostMiss)
       {
         // Pressed a wrong key with no notes nearby.
         // Perform a ghost miss (anti-spam).
@@ -3078,14 +3084,16 @@ class PlayState extends MusicBeatSubState
       }
       else if (!anyNotesInDirection)
       {
-        // The direction is already held by another key; this press is redundant, not a miss.
-
-        // Play the strumline animation.
+        // No note in this direction (either a redundant held-key press, or a forgiven
+        // both-sides tap). Mirror the press on whichever strumlines are in play so the
+        // receptors respond consistently without penalizing.
         playerStrumline.playPress(input.noteDirection);
+        if (bothSides) opponentStrumline.playPress(input.noteDirection);
       }
       else
       {
-        // Choose the first note, deprioritizing low priority notes.
+        // Judge the player side only when it actually has a note here, so the receptor
+        // feedback "switches" to whichever side is singing.
         var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority);
         if (targetNote == null) targetNote = notesInDirection[0];
         if (targetNote != null)
@@ -3098,7 +3106,7 @@ class PlayState extends MusicBeatSubState
           // Play the strumline animation.
           playerStrumline.playConfirm(input.noteDirection);
         }
-        else
+        else if (!bothSides)
         {
           // The player side had nothing in range; keep the receptor feedback anyway.
           playerStrumline.playPress(input.noteDirection);

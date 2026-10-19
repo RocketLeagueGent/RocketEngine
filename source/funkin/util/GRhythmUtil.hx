@@ -39,11 +39,11 @@ class GRhythmUtil
    * @param noteData The original note direction.
    * @return The mirrored note direction.
    */
-  public static function mirrorNoteDirection(noteData:Int):Int
+  public static function mirrorNoteDirection(noteData:Int, keyCount:Int = 4):Int
   {
-    final MAX_KEY_VALUE:Int = (noteData < Strumline.KEY_COUNT ? Strumline.KEY_COUNT : Strumline.KEY_COUNT * 2);
+    final MAX_KEY_VALUE:Int = (noteData < keyCount ? keyCount : keyCount * 2);
 
-    return (MAX_KEY_VALUE - 1) - (noteData % Strumline.KEY_COUNT);
+    return (MAX_KEY_VALUE - 1) - (noteData % keyCount);
   }
 
   /**

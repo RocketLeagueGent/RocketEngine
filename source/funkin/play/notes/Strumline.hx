@@ -47,6 +47,12 @@ class Strumline extends FlxSpriteGroup
   public static final KEY_COUNT:Int = 4;
   static final NOTE_SPLASH_CAP:Int = 6;
 
+  /**
+   * The number of receptor columns in this strumline instance.
+   * Defaults to the classic 4-key layout; multikey support supplies larger values.
+   */
+  public var keyCount(default, null):Int = KEY_COUNT;
+
   var renderDistanceMs(get, never):Float;
 
   /**
@@ -224,12 +230,13 @@ class Strumline extends FlxSpriteGroup
 
   static final BACKGROUND_PAD:Int = 16;
 
-  public function new(noteStyle:NoteStyle, isPlayer:Bool, ?scrollSpeed:Float)
+  public function new(noteStyle:NoteStyle, isPlayer:Bool, ?scrollSpeed:Float, ?keyCount:Int)
   {
     super();
 
     this.isPlayer = isPlayer;
     this.noteStyle = noteStyle;
+    this.keyCount = keyCount ?? KEY_COUNT;
 
     this.strumlineNotes = new FlxTypedSpriteGroup<StrumlineNote>();
     this.strumlineNotes.zIndex = 10;
@@ -260,7 +267,7 @@ class Strumline extends FlxSpriteGroup
     this.noteSplashes.zIndex = 50;
     this.add(this.noteSplashes);
 
-    var backgroundWidth:Float = KEY_COUNT * Strumline.NOTE_SPACING + BACKGROUND_PAD * 2;
+    var backgroundWidth:Float = this.keyCount * Strumline.NOTE_SPACING + BACKGROUND_PAD * 2;
     #if mobile
     if (inArrowControlSchemeMode && isPlayer)
     {
@@ -284,10 +291,10 @@ class Strumline extends FlxSpriteGroup
     this.onNoteIncoming = new FlxTypedSignal<NoteSprite->Void>();
     resetScrollSpeed(scrollSpeed);
 
-    for (i in 0...KEY_COUNT)
+    for (i in 0...this.keyCount)
     {
-      var child:StrumlineNote = new StrumlineNote(noteStyle, isPlayer, DIRECTIONS[i]);
-      child.x = getXPos(DIRECTIONS[i]);
+      var child:StrumlineNote = new StrumlineNote(noteStyle, isPlayer, DIRECTIONS[i % DIRECTIONS.length]);
+      child.x = getXPos(DIRECTIONS[i % DIRECTIONS.length]);
       child.x += INITIAL_OFFSET;
       child.y = 0;
       noteStyle.applyStrumlineOffsets(child);
@@ -295,7 +302,7 @@ class Strumline extends FlxSpriteGroup
     }
 
     this.heldKeys = [];
-    for (i in 0...KEY_COUNT)
+    for (i in 0...this.keyCount)
     {
       this.heldKeys[i] = [];
     }
@@ -337,7 +344,7 @@ class Strumline extends FlxSpriteGroup
   {
     if (strumlineScale == null) strumlineScale = new FlxCallbackPoint(strumlineScaleCallback);
 
-    return KEY_COUNT * Strumline.NOTE_SPACING * noteSpacingScale * strumlineScale.x;
+    return this.keyCount * Strumline.NOTE_SPACING * noteSpacingScale * strumlineScale.x;
   }
 
   override public function update(elapsed:Float):Void
@@ -526,11 +533,11 @@ class Strumline extends FlxSpriteGroup
   {
     noteSpacingScale = multiplier;
 
-    for (i in 0...KEY_COUNT)
+    for (i in 0...this.keyCount)
     {
-      var direction = Strumline.DIRECTIONS[i];
+      var direction = Strumline.DIRECTIONS[i % Strumline.DIRECTIONS.length];
       var note = getByDirection(direction);
-      note.x = getXPos(DIRECTIONS[i]) + this.strumlineNotes.x;
+      note.x = getXPos(DIRECTIONS[i % DIRECTIONS.length]) + this.strumlineNotes.x;
       note.x += INITIAL_OFFSET;
       note.y = this.strumlineNotes.y;
       noteStyle.applyStrumlineOffsets(note);
@@ -717,7 +724,7 @@ class Strumline extends FlxSpriteGroup
         - INITIAL_OFFSET
         + GRhythmUtil.getNoteY(note.strumTime, scrollSpeed, isDownscroll, conductorInUse)
         + note.yOffset
-        + columnYOffsets[note.direction % KEY_COUNT];
+        + columnYOffsets[note.direction % columnYOffsets.length];
 
       // If the note is miss
       var isOffscreen:Bool = isDownscroll ? note.y > FlxG.height : note.y < -note.height;
@@ -1271,7 +1278,7 @@ class Strumline extends FlxSpriteGroup
       if (applyPlayerColors) NoteColorManager.applyToNote(noteSprite, note.getDirection(), noteKindStyle.isNotePixel());
 
       noteSprite.x = this.x;
-      noteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
+      noteSprite.x += getXPos(DIRECTIONS[note.getDirection() % DIRECTIONS.length]);
       noteSprite.x -= (noteSprite.width - Strumline.STRUMLINE_SIZE) / 2; // Center it
       noteSprite.x -= NUDGE;
       noteSprite.y = -9999;
@@ -1316,7 +1323,7 @@ class Strumline extends FlxSpriteGroup
       holdNoteSprite.alpha = 1.0;
 
       holdNoteSprite.x = this.x;
-      holdNoteSprite.x += getXPos(DIRECTIONS[note.getDirection() % KEY_COUNT]);
+      holdNoteSprite.x += getXPos(DIRECTIONS[note.getDirection() % DIRECTIONS.length]);
       holdNoteSprite.x += STRUMLINE_SIZE / 2;
       holdNoteSprite.x -= holdNoteSprite.width / 2;
       holdNoteSprite.y = -9999;
@@ -1335,7 +1342,7 @@ class Strumline extends FlxSpriteGroup
    */
   public function refreshNoteColors():Void
   {
-    for (i in 0...KEY_COUNT)
+    for (i in 0...this.keyCount)
     {
       var strum:Null<StrumlineNote> = this.strumlineNotes.members[i];
       if (strum != null) NoteColorManager.applyToStrum(strum, i, noteStyle.isNotePixel());

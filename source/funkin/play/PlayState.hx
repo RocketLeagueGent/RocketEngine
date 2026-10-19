@@ -2289,7 +2289,16 @@ class PlayState extends MusicBeatSubState
     #end
 
     playerStrumline.fadeInArrows();
-    opponentStrumline.fadeInArrows();
+
+    if (isPlayBothSides)
+    {
+      // Play Both Sides: every note rides the player's strum now, so the (empty) opponent strum stays hidden.
+      opponentStrumline.visible = false;
+    }
+    else
+    {
+      opponentStrumline.fadeInArrows();
+    }
   }
 
   /**
@@ -2497,7 +2506,17 @@ class PlayState extends MusicBeatSubState
           if (scoreable) Highscore.tallies.totalNotes++;
         case 1:
           if (mirrorSongData) songNote.data = GRhythmUtil.mirrorNoteDirection(noteData);
-          opponentNoteData.push(songNote);
+          if (isPlayBothSides)
+          {
+            // Play Both Sides: every note rides the player's strum. The note keeps its
+            // mustHit=false flag, so the opponent still animates when it's hit.
+            playerNoteData.push(songNote);
+            if (scoreable) Highscore.tallies.totalNotes++;
+          }
+          else
+          {
+            opponentNoteData.push(songNote);
+          }
       }
     }
 
@@ -2921,22 +2940,37 @@ class PlayState extends MusicBeatSubState
     // This handles scoring so we don't need it on the opponent's side.
     for (holdNote in playerStrumline.holdNotes.members)
     {
-      if (holdNote == null || !holdNote.alive) continue;
+      if (holdNote == null || !holdNote.alive || holdNote.noteData == null) continue;
+
+      // Play Both Sides: opponent-origin holds ride this strum too, but they keep the
+      // opponent singing instead of rewarding the player.
+      final isOpponentHold:Bool = !holdNote.noteData.getMustHitNote();
 
       // While the hold note is being hit, and there is length on the hold note...
       if (holdNote.hitNote && !holdNote.missedNote && holdNote.sustainLength > 0)
       {
-        // Grant the player health.
-        if (!isBotPlayMode && holdNote.scoreable)
+        if (isOpponentHold)
         {
-          health += Constants.HEALTH_HOLD_BONUS_PER_SECOND * elapsed;
-          songScore += Constants.SCORE_HOLD_BONUS_PER_SECOND * elapsed;
+          // Make sure the opponent keeps singing while the note is held.
+          if (currentStage != null && currentStage.getDad() != null && currentStage.getDad().isSinging())
+          {
+            currentStage.getDad().holdTimer = 0;
+          }
         }
-
-        // Make sure the player keeps singing while the note is held by the bot.
-        if (isBotPlayMode && currentStage != null && currentStage.getBoyfriend() != null && currentStage.getBoyfriend().isSinging())
+        else
         {
-          currentStage.getBoyfriend().holdTimer = 0;
+          // Grant the player health.
+          if (!isBotPlayMode && holdNote.scoreable)
+          {
+            health += Constants.HEALTH_HOLD_BONUS_PER_SECOND * elapsed;
+            songScore += Constants.SCORE_HOLD_BONUS_PER_SECOND * elapsed;
+          }
+
+          // Make sure the player keeps singing while the note is held by the bot.
+          if (isBotPlayMode && currentStage != null && currentStage.getBoyfriend() != null && currentStage.getBoyfriend().isSinging())
+          {
+            currentStage.getBoyfriend().holdTimer = 0;
+          }
         }
       }
 
@@ -2944,6 +2978,16 @@ class PlayState extends MusicBeatSubState
       {
         // The player dropped a hold note.
         holdNote.handledMiss = true;
+
+        if (isOpponentHold)
+        {
+          // Play Both Sides: dropped an opponent hold — play the miss animation, no penalty.
+          if (holdNote.scoreable && currentStage != null)
+          {
+            currentStage.getOpponent().playSingAnimation(holdNote.noteData.getDirection(), true);
+          }
+          continue;
+        }
 
         // Mute vocals and play miss animation.
         // vocals.playerVolume = 0;
@@ -3037,12 +3081,8 @@ class PlayState extends MusicBeatSubState
 
     for (note in notesInRange) notesByDirection[note.direction].push(note);
 
-    // Play Both Sides: the player also judges the opponent strumline with the same keys.
+    // Play Both Sides: every note (player and opponent) now lives on the player's strumline.
     final bothSides:Bool = isPlayBothSides && !isBotPlayMode;
-    var oppNotesInRange:Array<NoteSprite> = bothSides ? opponentStrumline.getNotesMayHit() : [];
-    var oppNotesByDirection:Array<Array<NoteSprite>> = [[], [], [], []];
-
-    for (note in oppNotesInRange) oppNotesByDirection[note.direction].push(note);
 
     while (inputPressQueue.length > 0)
     {
@@ -3054,14 +3094,11 @@ class PlayState extends MusicBeatSubState
 
       playerStrumline.pressKey(input.noteDirection, input.keyCode);
 
-      if (bothSides) opponentStrumline.pressKey(input.noteDirection, input.keyCode);
-
       // Don't credit or penalize inputs in Bot Play.
       if (isBotPlayMode) continue;
 
       var notesInDirection:Array<NoteSprite> = notesByDirection[input.noteDirection];
-      var oppNotesInDirection:Array<NoteSprite> = oppNotesByDirection[input.noteDirection];
-      final anyNotesInDirection:Bool = notesInDirection.length > 0 || oppNotesInDirection.length > 0;
+      final anyNotesInDirection:Bool = notesInDirection.length > 0;
 
       // In both-sides mode the player only tracks the side that is currently singing, so
       // accidental (empty) presses are always forgiven. This keeps the feel smooth and makes
@@ -3077,7 +3114,7 @@ class PlayState extends MusicBeatSubState
       {
         // Pressed a wrong key with no notes nearby.
         // Perform a ghost miss (anti-spam).
-        ghostNoteMiss(input.noteDirection, notesInRange.length > 0 || oppNotesInRange.length > 0);
+        ghostNoteMiss(input.noteDirection, notesInRange.length > 0);
 
         // Play the strumline animation.
         playerStrumline.playPress(input.noteDirection);
@@ -3085,15 +3122,11 @@ class PlayState extends MusicBeatSubState
       else if (!anyNotesInDirection)
       {
         // No note in this direction (either a redundant held-key press, or a forgiven
-        // both-sides tap). Mirror the press on whichever strumlines are in play so the
-        // receptors respond consistently without penalizing.
+        // both-sides tap). Keep the receptor feedback without penalizing.
         playerStrumline.playPress(input.noteDirection);
-        if (bothSides) opponentStrumline.playPress(input.noteDirection);
       }
       else
       {
-        // Judge the player side only when it actually has a note here, so the receptor
-        // feedback "switches" to whichever side is singing.
         var targetNote:Null<NoteSprite> = notesInDirection.find((note) -> !note.lowPriority);
         if (targetNote == null) targetNote = notesInDirection[0];
         if (targetNote != null)
@@ -3103,27 +3136,27 @@ class PlayState extends MusicBeatSubState
 
           notesInDirection.remove(targetNote);
 
+          // Play Both Sides: a co-timed player+opponent note can share this column on the
+          // merged strum; clear the twin on the same press, like the old two-strum layout.
+          if (bothSides)
+          {
+            final targetTime:Float = targetNote.strumTime;
+            var twinNote:Null<NoteSprite> = notesInDirection.find((note) -> Math.abs(note.strumTime - targetTime) < 1.0);
+            while (twinNote != null)
+            {
+              goodNoteHit(twinNote, input);
+              notesInDirection.remove(twinNote);
+              twinNote = notesInDirection.find((note) -> Math.abs(note.strumTime - targetTime) < 1.0);
+            }
+          }
+
           // Play the strumline animation.
           playerStrumline.playConfirm(input.noteDirection);
         }
-        else if (!bothSides)
+        else
         {
-          // The player side had nothing in range; keep the receptor feedback anyway.
+          // Every note here was low priority; keep the receptor feedback anyway.
           playerStrumline.playPress(input.noteDirection);
-        }
-
-        if (bothSides)
-        {
-          var targetOppNote:Null<NoteSprite> = oppNotesInDirection.find((note) -> !note.lowPriority);
-          if (targetOppNote == null) targetOppNote = oppNotesInDirection[0];
-          if (targetOppNote != null)
-          {
-            goodNoteHit(targetOppNote, input, opponentStrumline);
-
-            oppNotesInDirection.remove(targetOppNote);
-
-            opponentStrumline.playConfirm(input.noteDirection);
-          }
         }
       }
     }
@@ -3137,12 +3170,6 @@ class PlayState extends MusicBeatSubState
       playerStrumline.playStatic(input.noteDirection);
 
       playerStrumline.releaseKey(input.noteDirection, input.keyCode);
-
-      if (isPlayBothSides && !isBotPlayMode)
-      {
-        opponentStrumline.playStatic(input.noteDirection);
-        opponentStrumline.releaseKey(input.noteDirection, input.keyCode);
-      }
     }
 
     playerStrumline.noteVibrations.tryNoteVibration();
@@ -3209,7 +3236,7 @@ class PlayState extends MusicBeatSubState
     if (note.isHoldNote && note.holdNoteSprite != null) strumline.playNoteHoldCover(note.holdNoteSprite);
     if (vocals != null)
     {
-      if (strumline == opponentStrumline)
+      if (!note.noteData.getMustHitNote())
       {
         // Play Both Sides: hitting an opponent note is the opponent's vocal cue.
         if (vocals.legacyVoiceSystem)

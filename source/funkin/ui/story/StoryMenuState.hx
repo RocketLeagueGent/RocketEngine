@@ -100,6 +100,7 @@ class StoryMenuState extends MusicBeatState
 
   var difficultySprites:Map<String, FlxSprite>;
   var stickerSubState:StickerSubState;
+  var stagePreview:Null<StoryStagePreview> = null;
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -601,6 +602,13 @@ class StoryMenuState extends MusicBeatState
         ScriptEventDispatcher.callEvent(prop, event);
       }
     }
+
+    // Dispatch event to the live stage preview (stage scripts + characters).
+    if (stagePreview?.stage != null)
+    {
+      ScriptEventDispatcher.callEvent(stagePreview.stage, event);
+      stagePreview.stage.dispatchToCharacters(event);
+    }
   }
 
   function selectLevel():Void
@@ -750,6 +758,47 @@ class StoryMenuState extends MusicBeatState
         });
       }
     }
+
+    refreshStagePreview();
+  }
+
+  /**
+   * Show the live stage preview for the selected week (stage + characters dancing
+   * to the menu music). Falls back to the static background art whenever the
+   * week has no resolvable stage data.
+   */
+  function refreshStagePreview():Void
+  {
+    final preview:Null<StoryStagePreview> = StoryStagePreview.fetchForLevel(currentLevelId, currentDifficultyId);
+
+    if (stagePreview != preview)
+    {
+      if (stagePreview?.stage != null)
+      {
+        remove(stagePreview.stage, true);
+      }
+
+      stagePreview = preview;
+
+      if (stagePreview?.stage != null)
+      {
+        stagePreview.stage.zIndex = 100;
+        add(stagePreview.stage);
+      }
+
+      refresh();
+    }
+
+    if (levelBackground != null) levelBackground.visible = stagePreview?.stage == null;
+  }
+
+  override function destroy():Void
+  {
+    if (stagePreview?.stage != null) remove(stagePreview.stage, true);
+    StoryStagePreview.disposeAll();
+    stagePreview = null;
+
+    super.destroy();
   }
 
   function updateProps():Void

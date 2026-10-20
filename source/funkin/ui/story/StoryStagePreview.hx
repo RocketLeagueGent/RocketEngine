@@ -1,0 +1,144 @@
+package funkin.ui.story;
+
+import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.story.level.LevelRegistry;
+import funkin.data.song.SongRegistry;
+import funkin.modding.events.ScriptEvent;
+import funkin.modding.events.ScriptEventDispatcher;
+import funkin.play.character.BaseCharacter;
+import funkin.play.song.Song.SongDifficulty;
+import funkin.play.stage.Stage;
+import funkin.util.Constants;
+
+/**
+ * A lightweight stage-plus-characters instance rendered behind the Story Mode week menu.
+ *
+ * Mirrors PlayState's stage/character construction (`loadStage`/`initCharacterBind`) but
+ * never touches PlayState.instance and never reuses the shared StageRegistry instances
+ * (gameplay revives those; destroying one from the menu would break the next PlayState).
+ *
+ * Previews are cached per level (LRU) while the story menu is open, so scrolling back
+ * to a visited week is instant. Call `disposeAll()` when leaving the menu.
+ */
+class StoryStagePreview
+{
+  static final MAX_CACHED:Int = 4;
+
+  static var cache:Map<String, StoryStagePreview> = [];
+  static var cacheOrder:Array<String> = [];
+
+  public var levelId(default, null):String;
+  public var stage(default, null):Null<Stage>;
+
+  var girlfriend:Null<BaseCharacter> = null;
+  var boyfriend:Null<BaseCharacter> = null;
+  var opponent:Null<BaseCharacter> = null;
+
+  function new(levelId:String, stage:Stage)
+  {
+    this.levelId = levelId;
+    this.stage = stage;
+  }
+
+  /**
+   * Get (or build) the live stage preview for a week.
+   * Returns null when the week has no resolvable stage data; the caller should
+   * keep its static background in that case.
+   */
+  public static function fetchForLevel(levelId:String, difficulty:String):Null<StoryStagePreview>
+  {
+    var existing = cache.get(levelId);
+    if (existing != null)
+    {
+      cacheOrder.remove(levelId);
+      cacheOrder.push(levelId);
+      return existing;
+    }
+
+    var built = build(levelId, difficulty);
+    if (built == null) return null;
+
+    cache.set(levelId, built);
+    cacheOrder.push(levelId);
+
+    while (cacheOrder.length > MAX_CACHED)
+    {
+      var evictedId = cacheOrder.shift();
+      var evicted = cache.get(evictedId);
+      cache.remove(evictedId);
+      evicted?.dispose();
+    }
+
+    return built;
+  }
+
+  static function build(levelId:String, difficulty:String):Null<StoryStagePreview>
+  {
+    var level = LevelRegistry.instance.fetchEntry(levelId);
+    var songIds = level?.getSongs() ?? [];
+    if (songIds.length == 0) return null;
+
+    var song = SongRegistry.instance.fetchEntry(songIds[0], {variation: Constants.DEFAULT_VARIATION});
+    if (song == null) return null;
+    song.ensureFallbackDifficulties();
+
+    var diff:Null<SongDifficulty> = song.getDifficulty(difficulty, Constants.DEFAULT_VARIATION);
+    if (diff == null) diff = song.getDifficulty(difficulty);
+    if (diff == null) diff = song.getDifficulty(Constants.DEFAULT_DIFFICULTY);
+    if (diff == null) return null;
+
+    var stageId = (diff.stage != null && diff.stage != '') ? diff.stage : Constants.DEFAULT_STAGE;
+
+    var stage:Null<Stage> = null;
+    try
+    {
+      stage = new Stage(stageId);
+    }
+    catch (e:Dynamic)
+    {
+      trace('StoryStagePreview: failed to construct stage "$stageId" for level "$levelId": $e');
+      return null;
+    }
+    if (stage == null) return null;
+
+    ScriptEventDispatcher.callEvent(stage, new ScriptEvent(CREATE, false));
+
+    var result = new StoryStagePreview(levelId, stage);
+
+    var charIds = diff.characters;
+    if (charIds?.girlfriend != null && charIds.girlfriend != '') result.girlfriend = CharacterDataParser.fetchCharacter(charIds.girlfriend);
+    if (charIds?.player != null && charIds.player != '') result.boyfriend = CharacterDataParser.fetchCharacter(charIds.player);
+    if (charIds?.opponent != null && charIds.opponent != '') result.opponent = CharacterDataParser.fetchCharacter(charIds.opponent);
+
+    if (result.girlfriend != null) stage.addCharacter(result.girlfriend, GF);
+    if (result.boyfriend != null) stage.addCharacter(result.boyfriend, BF);
+    if (result.opponent != null) stage.addCharacter(result.opponent, DAD);
+    stage.refresh();
+
+    return result;
+  }
+
+  /**
+   * Tear down the stage and its characters, freeing their sprites.
+   * Dispatches DESTROY so stage/character scripts can clean up.
+   */
+  public function dispose():Void
+  {
+    if (stage != null)
+    {
+      ScriptEventDispatcher.callEvent(stage, new ScriptEvent(DESTROY, false));
+      stage.destroy();
+      stage = null;
+    }
+    girlfriend = null;
+    boyfriend = null;
+    opponent = null;
+  }
+
+  public static function disposeAll():Void
+  {
+    for (preview in cache) preview?.dispose();
+    cache = [];
+    cacheOrder = [];
+  }
+}

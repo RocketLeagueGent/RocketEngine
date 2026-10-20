@@ -105,6 +105,7 @@ class StoryMenuState extends MusicBeatState
   var stagePreview:Null<StoryStagePreview> = null;
   var stageCamera:Null<FlxCamera> = null;
   var black:Null<FunkinSprite> = null;
+  var originalCamBg:FlxColor = FlxColor.BLACK;
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -164,6 +165,7 @@ class StoryMenuState extends MusicBeatState
     // double-render. The live stage renders here with gameplay-like framing;
     // everything else stays on the default camera. Created before
     // updateBackground() because that builds the first preview.
+    originalCamBg = FlxG.cameras.bgColor;
     stageCamera = new FlxCamera();
     stageCamera.bgColor = FlxColor.TRANSPARENT;
     FlxG.cameras.insert(stageCamera, 0, false);
@@ -812,6 +814,11 @@ class StoryMenuState extends MusicBeatState
     var previewActive:Bool = stagePreview?.stage != null;
     if (levelBackground != null) levelBackground.visible = !previewActive;
     if (black != null) black.visible = !previewActive;
+
+    // The default camera clears itself with an opaque state background every
+    // frame, which would paint over the stage camera underneath it. Clear both
+    // transparently while the preview is live, restore otherwise.
+    if (stageCamera != null) FlxG.cameras.bgColor = previewActive ? FlxColor.TRANSPARENT : originalCamBg;
   }
 
   /**
@@ -841,6 +848,7 @@ class StoryMenuState extends MusicBeatState
       FlxG.cameras.remove(stageCamera, true);
       stageCamera = null;
     }
+    FlxG.cameras.bgColor = originalCamBg;
 
     super.destroy();
   }

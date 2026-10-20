@@ -363,10 +363,11 @@ class StoryMenuState extends MusicBeatState
         refreshStagePreview();
       }
     }
-    else if (!stagePreviewPrefetched)
+    else if (subState == null && !stagePreviewPrefetched)
     {
       // While the menu sits still, warm the adjacent week's preview so the
-      // next scroll step builds instantly.
+      // next scroll step builds instantly. Gated on subState so sticker
+      // transitions and the modifiers menu never hitch.
       stagePreviewIdleTime += elapsed;
       if (stagePreviewIdleTime >= 0.8)
       {

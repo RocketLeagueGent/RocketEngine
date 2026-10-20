@@ -36,9 +36,11 @@ class FunkinMemory
 
     for (file in allImages)
     {
+      var isMenuLayer:Bool = file.contains('ui/') || file.contains('storymenu/') || file.contains('menubackgrounds/');
+
       if (!(file.endsWith('.png') #if FEATURE_COMPRESSED_TEXTURES || file.endsWith('.astc') #end)
         || file.contains('chart-editor')
-        || !file.contains('ui/'))
+        || !isMenuLayer)
       {
         continue;
       }

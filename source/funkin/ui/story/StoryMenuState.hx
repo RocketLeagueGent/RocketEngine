@@ -17,6 +17,7 @@ import funkin.data.story.level.LevelRegistry;
 import funkin.data.song.SongRegistry;
 import funkin.graphics.FunkinSprite;
 import funkin.modding.events.ScriptEvent;
+import funkin.modding.events.ScriptEventType;
 import funkin.modding.events.ScriptEventDispatcher;
 import funkin.play.PlayStatePlaylist;
 import funkin.play.song.Song;
@@ -106,6 +107,8 @@ class StoryMenuState extends MusicBeatState
   var stageCamera:Null<FlxCamera> = null;
   var black:Null<FunkinSprite> = null;
   var originalCamBg:FlxColor = FlxColor.BLACK;
+  var stageCamTargetZoom:Float = 1.0;
+  var stageCamTargetScroll:FlxPoint = new FlxPoint();
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -351,6 +354,16 @@ class StoryMenuState extends MusicBeatState
     if ((FlxG.sound.music?.volume ?? 1.0) < 0.8)
     {
       FlxG.sound.music.volume += 0.5 * elapsed;
+    }
+
+    if (stageCamera != null && stagePreview?.stage != null)
+    {
+      // Frame-rate independent glide toward the target frame; beat pulses
+      // added on top decay back automatically through the same lerp.
+      final factor:Float = 1 - Math.exp(-7 * elapsed);
+      stageCamera.zoom += (stageCamTargetZoom - stageCamera.zoom) * factor;
+      stageCamera.scroll.x += (stageCamTargetScroll.x - stageCamera.scroll.x) * factor;
+      stageCamera.scroll.y += (stageCamTargetScroll.y - stageCamera.scroll.y) * factor;
     }
 
     super.update(elapsed);
@@ -623,6 +636,9 @@ class StoryMenuState extends MusicBeatState
     {
       ScriptEventDispatcher.callEvent(stagePreview.stage, event);
       stagePreview.stage.dispatchToCharacters(event);
+
+      // Gameplay-style beat bump; the update() glide decays it back.
+      if (event.type == ScriptEventType.SONG_BEAT_HIT && stageCamera != null) stageCamera.zoom += 0.015;
     }
   }
 
@@ -822,19 +838,17 @@ class StoryMenuState extends MusicBeatState
   }
 
   /**
-   * Frame the shared stage camera like gameplay: stage zoom, centered on the
-   * opponent's focus point. Recomputed only when the preview swaps — the menu
-   * camera never moves, so no follow loop is needed.
+   * Frame the shared stage camera like a whole-stage view: fit zoom + scroll
+   * targets that update() glides toward, so switching weeks eases instead of
+   * snapping, and the beat pulse can ride on top and decay naturally.
    */
   function applyStageCameraFraming(preview:StoryStagePreview):Void
   {
     if (stageCamera == null || preview?.stage == null) return;
 
-    stageCamera.zoom = preview.stage.camZoom;
-
-    final focus:FlxPoint = preview.getCameraFocusPoint();
-    stageCamera.scroll.x = focus.x - (FlxG.width / (2 * stageCamera.zoom));
-    stageCamera.scroll.y = focus.y - (FlxG.height / (2 * stageCamera.zoom));
+    final frame = preview.getStageFitFrame();
+    stageCamTargetZoom = frame.zoom;
+    stageCamTargetScroll.set(frame.scroll.x, frame.scroll.y);
   }
 
   override function destroy():Void

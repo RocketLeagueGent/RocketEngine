@@ -150,6 +150,84 @@ class StoryStagePreview
   }
 
   /**
+   * Camera frame for this preview: fit zoom plus scroll showing the stage's
+   * visible content (props and characters) as a whole. The zoom never goes
+   * above the stage's gameplay zoom; pixel-style stages (native zoom >= 2)
+   * keep their native zoom and center on the content instead.
+   */
+  public function getStageFitFrame():{zoom:Float, scroll:FlxPoint}
+  {
+    final nativeZoom:Float = stage?.camZoom ?? 1.0;
+
+    var minX:Float = 0;
+    var minY:Float = 0;
+    var maxX:Float = 0;
+    var maxY:Float = 0;
+    var found:Bool = false;
+
+    if (stage?.members != null)
+    {
+      for (member in stage.members)
+      {
+        if (member == null || !member.exists || !member.visible) continue;
+
+        final bounds = member.getGraphicBounds();
+        // Ignore parked staging/cutscene objects far outside the real stage.
+        if (bounds.width <= 0 || bounds.height <= 0 || bounds.width > 6000 || bounds.height > 6000)
+        {
+          bounds.put();
+          continue;
+        }
+
+        if (!found)
+        {
+          minX = bounds.x;
+          minY = bounds.y;
+          maxX = bounds.x + bounds.width;
+          maxY = bounds.y + bounds.height;
+          found = true;
+        }
+        else
+        {
+          if (bounds.x < minX) minX = bounds.x;
+          if (bounds.y < minY) minY = bounds.y;
+          if (bounds.x + bounds.width > maxX) maxX = bounds.x + bounds.width;
+          if (bounds.y + bounds.height > maxY) maxY = bounds.y + bounds.height;
+        }
+        bounds.put();
+      }
+    }
+
+    if (!found)
+    {
+      final focus:FlxPoint = getCameraFocusPoint();
+      return {
+        zoom: nativeZoom,
+        scroll: new FlxPoint(focus.x - (FlxG.width / (2 * nativeZoom)), focus.y - (FlxG.height / (2 * nativeZoom)))
+      };
+    }
+
+    final FIT_PADDING:Float = 60;
+    minX -= FIT_PADDING;
+    minY -= FIT_PADDING;
+    maxX += FIT_PADDING;
+    maxY += FIT_PADDING;
+
+    var zoom:Float = nativeZoom;
+    if (nativeZoom < 2)
+    {
+      final fitZoom:Float = Math.min(FlxG.width / (maxX - minX), FlxG.height / (maxY - minY));
+      zoom = Math.max(Math.min(fitZoom, nativeZoom), 0.55);
+    }
+
+    final center:FlxPoint = new FlxPoint((minX + maxX) / 2, (minY + maxY) / 2);
+    return {
+      zoom: zoom,
+      scroll: new FlxPoint(center.x - (FlxG.width / (2 * zoom)), center.y - (FlxG.height / (2 * zoom)))
+    };
+  }
+
+  /**
    * Tear down the stage and its characters, freeing their sprites.
    * Dispatches DESTROY so stage/character scripts can clean up.
    */

@@ -111,7 +111,6 @@ class StoryMenuState extends MusicBeatState
   var stageCamTargetScroll:FlxPoint = new FlxPoint();
   var stagePreviewRefreshDelay:Float = -1;
   var stagePreviewIdleTime:Float = 0;
-  var stagePreviewPrefetched:Bool = false;
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -356,23 +355,23 @@ class StoryMenuState extends MusicBeatState
     {
       stagePreviewRefreshDelay -= elapsed;
       stagePreviewIdleTime = 0;
-      stagePreviewPrefetched = false;
       if (stagePreviewRefreshDelay <= 0)
       {
         stagePreviewRefreshDelay = -1;
         refreshStagePreview();
       }
     }
-    else if (subState == null && !stagePreviewPrefetched)
+    else if (subState == null)
     {
-      // While the menu sits still, warm the adjacent week's preview so the
-      // next scroll step builds instantly. Gated on subState so sticker
-      // transitions and the modifiers menu never hitch.
+      // While the menu sits still, keep building one uncached week per idle
+      // tick so scrolling is instant everywhere without a multi-second hitch
+      // on entry. Gated on subState so sticker transitions and the modifiers
+      // menu never hitch.
       stagePreviewIdleTime += elapsed;
       if (stagePreviewIdleTime >= 0.8)
       {
-        stagePreviewPrefetched = true;
-        prefetchNextStagePreview();
+        stagePreviewIdleTime = 0;
+        preloadNextUncachedWeek();
       }
     }
 
@@ -830,16 +829,18 @@ class StoryMenuState extends MusicBeatState
     stagePreviewRefreshDelay = 0.15;
   }
 
-  function prefetchNextStagePreview():Void
+  function preloadNextUncachedWeek():Void
   {
-    final currentIndex:Int = levelList.indexOf(currentLevelId);
-    if (currentIndex < 0 || currentIndex + 1 >= levelList.length) return;
+    for (levelId in levelList)
+    {
+      if (StoryStagePreview.isCached(levelId)) continue;
 
-    final nextId:String = levelList[currentIndex + 1];
-    final nextLevel:Null<Level> = LevelRegistry.instance.fetchEntry(nextId);
-    if (nextLevel == null || !nextLevel.isVisible()) return;
+      final level:Null<Level> = LevelRegistry.instance.fetchEntry(levelId);
+      if (level == null || !level.isVisible()) continue;
 
-    StoryStagePreview.fetchForLevel(nextId, currentDifficultyId);
+      StoryStagePreview.fetchForLevel(levelId, currentDifficultyId);
+      return; // One build per idle tick so the menu never stalls for long.
+    }
   }
 
   /**

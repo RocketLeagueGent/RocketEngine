@@ -26,7 +26,7 @@ import flixel.math.FlxRect;
  */
 class StoryStagePreview
 {
-  static final MAX_CACHED:Int = 3;
+  static final MAX_CACHED:Int = 12;
 
   static var cache:Map<String, StoryStagePreview> = [];
   static var cacheOrder:Array<String> = [];
@@ -42,6 +42,14 @@ class StoryStagePreview
   {
     this.levelId = levelId;
     this.stage = stage;
+  }
+
+  /**
+   * Whether a preview for this week is already built (or was evicted).
+   */
+  public static function isCached(levelId:String):Bool
+  {
+    return cache.exists(levelId);
   }
 
   /**

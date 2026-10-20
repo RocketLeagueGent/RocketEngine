@@ -1,8 +1,10 @@
 package funkin.ui.story;
 
 import flixel.addons.transition.FlxTransitionableState;
+import flixel.FlxCamera;
 import flixel.FlxSprite;
 import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.math.FlxPoint;
 import flixel.text.FlxText;
 import flixel.tweens.FlxEase;
 import flixel.tweens.FlxTween;
@@ -101,6 +103,8 @@ class StoryMenuState extends MusicBeatState
   var difficultySprites:Map<String, FlxSprite>;
   var stickerSubState:StickerSubState;
   var stagePreview:Null<StoryStagePreview> = null;
+  var stageCamera:Null<FlxCamera> = null;
+  var black:Null<FunkinSprite> = null;
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -155,9 +159,18 @@ class StoryMenuState extends MusicBeatState
     levelTitles.zIndex = 15;
     add(levelTitles);
 
+    // Dedicated stage-preview camera: transparent, drawn BEFORE the default UI
+    // camera and excluded from the default draw set so UI sprites never
+    // double-render. The live stage renders here with gameplay-like framing;
+    // everything else stays on the default camera. Created before
+    // updateBackground() because that builds the first preview.
+    stageCamera = new FlxCamera();
+    stageCamera.bgColor = FlxColor.TRANSPARENT;
+    FlxG.cameras.insert(stageCamera, 0, false);
+
     updateBackground();
 
-    var black:FunkinSprite = new FunkinSprite(levelBackground.x, 0).makeSolidColor(FlxG.width, Std.int(400 + levelBackground.y), FlxColor.BLACK);
+    black = new FunkinSprite(levelBackground.x, 0).makeSolidColor(FlxG.width, Std.int(400 + levelBackground.y), FlxColor.BLACK);
     black.zIndex = levelBackground.zIndex - 1;
     add(black);
 
@@ -783,13 +796,38 @@ class StoryMenuState extends MusicBeatState
       if (stagePreview?.stage != null)
       {
         stagePreview.stage.zIndex = 100;
+        // preAdd propagates these cameras to members added later (A-Bot etc).
+        stagePreview.stage.cameras = [stageCamera];
         add(stagePreview.stage);
+
+        applyStageCameraFraming(stagePreview);
+
+        stagePreview.stage.alpha = 0.0;
+        FlxTween.tween(stagePreview.stage, {alpha: 1.0}, 0.4, {ease: FlxEase.linear});
       }
 
       refresh();
     }
 
-    if (levelBackground != null) levelBackground.visible = stagePreview?.stage == null;
+    var previewActive:Bool = stagePreview?.stage != null;
+    if (levelBackground != null) levelBackground.visible = !previewActive;
+    if (black != null) black.visible = !previewActive;
+  }
+
+  /**
+   * Frame the shared stage camera like gameplay: stage zoom, centered on the
+   * opponent's focus point. Recomputed only when the preview swaps — the menu
+   * camera never moves, so no follow loop is needed.
+   */
+  function applyStageCameraFraming(preview:StoryStagePreview):Void
+  {
+    if (stageCamera == null || preview?.stage == null) return;
+
+    stageCamera.zoom = preview.stage.camZoom;
+
+    final focus:FlxPoint = preview.getCameraFocusPoint();
+    stageCamera.scroll.x = focus.x - (FlxG.width / (2 * stageCamera.zoom));
+    stageCamera.scroll.y = focus.y - (FlxG.height / (2 * stageCamera.zoom));
   }
 
   override function destroy():Void
@@ -797,6 +835,12 @@ class StoryMenuState extends MusicBeatState
     if (stagePreview?.stage != null) remove(stagePreview.stage, true);
     StoryStagePreview.disposeAll();
     stagePreview = null;
+
+    if (stageCamera != null)
+    {
+      FlxG.cameras.remove(stageCamera, true);
+      stageCamera = null;
+    }
 
     super.destroy();
   }

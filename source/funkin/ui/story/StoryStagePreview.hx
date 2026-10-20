@@ -1,6 +1,7 @@
 package funkin.ui.story;
 
 import funkin.data.character.CharacterData.CharacterDataParser;
+import flixel.FlxG;
 import funkin.data.story.level.LevelRegistry;
 import funkin.data.song.SongRegistry;
 import funkin.modding.events.ScriptEvent;
@@ -10,6 +11,7 @@ import funkin.play.song.Song.SongDifficulty;
 import funkin.play.stage.Stage;
 import funkin.Paths;
 import funkin.util.Constants;
+import flixel.math.FlxPoint;
 
 /**
  * A lightweight stage-plus-characters instance rendered behind the Story Mode week menu.
@@ -132,6 +134,19 @@ class StoryStagePreview
     stage.refresh();
 
     return result;
+  }
+
+  /**
+   * The world-space point a gameplay camera would focus on for this stage:
+   * the opponent's focus point (character center + character and stage
+   * cameraOffsets), matching PlayState's initial camera follow. Falls back
+   * to the boyfriend, then the screen center.
+   */
+  public function getCameraFocusPoint():FlxPoint
+  {
+    var char = opponent ?? boyfriend ?? girlfriend;
+    if (char == null) return new FlxPoint(FlxG.width / 2, FlxG.height / 2);
+    return new FlxPoint(char.cameraFocusPoint.x, char.cameraFocusPoint.y);
   }
 
   /**

@@ -20,6 +20,7 @@ import funkin.play.PlayStatePlaylist;
 import funkin.play.song.Song;
 import funkin.save.Save;
 import funkin.save.Save.SaveScoreData;
+import funkin.ui.freeplay.GameplayModifiersSubState;
 import funkin.ui.mainmenu.MainMenuState;
 import funkin.ui.MusicBeatState;
 import funkin.ui.transition.LoadingState;
@@ -343,6 +344,22 @@ class StoryMenuState extends MusicBeatState
   {
     @:privateAccess
     if ((stickerSubState?.switchingState ?? false)) return;
+
+    // Open the gameplay modifiers menu (same key as Freeplay). Blocked while a
+    // level is launching (selectedLevel) or the menu is exiting.
+    if (FlxG.keys.justPressed.CONTROL && subState == null && !exitingMenu && !selectedLevel)
+    {
+      final prevPersistent:Bool = persistentUpdate;
+      persistentUpdate = false;
+
+      final modifiers:GameplayModifiersSubState = new GameplayModifiersSubState();
+      modifiers.closeCallback = function()
+      {
+        persistentUpdate = prevPersistent;
+      };
+      openSubState(modifiers);
+      return;
+    }
 
     if (!exitingMenu)
     {

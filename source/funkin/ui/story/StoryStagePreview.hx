@@ -12,6 +12,7 @@ import funkin.play.stage.Stage;
 import funkin.Paths;
 import funkin.util.Constants;
 import flixel.math.FlxPoint;
+import flixel.math.FlxRect;
 
 /**
  * A lightweight stage-plus-characters instance rendered behind the Story Mode week menu.
@@ -151,51 +152,40 @@ class StoryStagePreview
 
   /**
    * Camera frame for this preview: fit zoom plus scroll showing the stage's
-   * visible content (props and characters) as a whole. The zoom never goes
-   * above the stage's gameplay zoom; pixel-style stages (native zoom >= 2)
-   * keep their native zoom and center on the content instead.
+   * visible content as a whole. The box is anchored on the characters, and
+   * only props near them count as stage dressing — staging/cutscene objects
+   * (truck doors, train sections) stay visible but parked far off-stage and
+   * would otherwise throw the framing off. Zoom never goes above the stage's
+   * gameplay zoom; pixel-style stages (native zoom >= 2) keep their native
+   * zoom and center on the content instead.
    */
   public function getStageFitFrame():{zoom:Float, scroll:FlxPoint}
   {
     final nativeZoom:Float = stage?.camZoom ?? 1.0;
 
-    var minX:Float = 0;
-    var minY:Float = 0;
-    var maxX:Float = 0;
-    var maxY:Float = 0;
+    var minX:Float = Math.POSITIVE_INFINITY;
+    var minY:Float = Math.POSITIVE_INFINITY;
+    var maxX:Float = Math.NEGATIVE_INFINITY;
+    var maxY:Float = Math.NEGATIVE_INFINITY;
     var found:Bool = false;
 
-    if (stage?.members != null)
+    for (char in [opponent, boyfriend, girlfriend])
     {
-      for (member in stage.members)
+      if (char == null || !char.exists || !char.visible) continue;
+
+      final bounds = char.getGraphicBounds();
+      if (!isUsableBounds(bounds))
       {
-        if (member == null || !member.exists || !member.visible) continue;
-
-        final bounds = member.getGraphicBounds();
-        // Ignore parked staging/cutscene objects far outside the real stage.
-        if (bounds.width <= 0 || bounds.height <= 0 || bounds.width > 6000 || bounds.height > 6000)
-        {
-          bounds.put();
-          continue;
-        }
-
-        if (!found)
-        {
-          minX = bounds.x;
-          minY = bounds.y;
-          maxX = bounds.x + bounds.width;
-          maxY = bounds.y + bounds.height;
-          found = true;
-        }
-        else
-        {
-          if (bounds.x < minX) minX = bounds.x;
-          if (bounds.y < minY) minY = bounds.y;
-          if (bounds.x + bounds.width > maxX) maxX = bounds.x + bounds.width;
-          if (bounds.y + bounds.height > maxY) maxY = bounds.y + bounds.height;
-        }
         bounds.put();
+        continue;
       }
+
+      minX = Math.min(minX, bounds.x);
+      minY = Math.min(minY, bounds.y);
+      maxX = Math.max(maxX, bounds.x + bounds.width);
+      maxY = Math.max(maxY, bounds.y + bounds.height);
+      found = true;
+      bounds.put();
     }
 
     if (!found)
@@ -205,6 +195,34 @@ class StoryStagePreview
         zoom: nativeZoom,
         scroll: new FlxPoint(focus.x - (FlxG.width / (2 * nativeZoom)), focus.y - (FlxG.height / (2 * nativeZoom)))
       };
+    }
+
+    final zoneX:Float = minX - FlxG.width * 0.6;
+    final zoneY:Float = minY - FlxG.height * 0.6;
+    final zoneMaxX:Float = maxX + FlxG.width * 0.6;
+    final zoneMaxY:Float = maxY + FlxG.height * 0.6;
+
+    if (stage?.members != null)
+    {
+      for (member in stage.members)
+      {
+        if (member == null || !member.exists || !member.visible) continue;
+
+        final bounds = member.getGraphicBounds();
+        final intersectsZone:Bool = bounds.x <= zoneMaxX && bounds.x + bounds.width >= zoneX && bounds.y <= zoneMaxY
+          && bounds.y + bounds.height >= zoneY;
+        if (!isUsableBounds(bounds) || !intersectsZone)
+        {
+          bounds.put();
+          continue;
+        }
+
+        minX = Math.min(minX, bounds.x);
+        minY = Math.min(minY, bounds.y);
+        maxX = Math.max(maxX, bounds.x + bounds.width);
+        maxY = Math.max(maxY, bounds.y + bounds.height);
+        bounds.put();
+      }
     }
 
     final FIT_PADDING:Float = 60;
@@ -225,6 +243,12 @@ class StoryStagePreview
       zoom: zoom,
       scroll: new FlxPoint(center.x - (FlxG.width / (2 * zoom)), center.y - (FlxG.height / (2 * zoom)))
     };
+  }
+
+  static function isUsableBounds(bounds:FlxRect):Bool
+  {
+    return Math.isFinite(bounds.x) && Math.isFinite(bounds.y) && Math.isFinite(bounds.width) && Math.isFinite(bounds.height)
+      && bounds.width > 0 && bounds.height > 0 && bounds.width <= 6000 && bounds.height <= 6000;
   }
 
   /**

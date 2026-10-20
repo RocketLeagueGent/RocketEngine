@@ -321,6 +321,19 @@ class CharacterDataParser
   {
     if (characterCache.exists(charId)) return characterCache.get(charId);
 
+    #if sys
+    if (charId != null && charId != '')
+    {
+      // Psych Engine character not in the V-Slice registry; convert and cache it.
+      var psychData:Null<CharacterData> = funkin.modding.PsychModHandler.getCharacterData(charId);
+      if (psychData != null)
+      {
+        characterCache.set(charId, psychData);
+        return psychData;
+      }
+    }
+    #end
+
     return null;
   }
 

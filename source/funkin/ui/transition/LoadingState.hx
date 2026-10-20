@@ -1,5 +1,8 @@
 package funkin.ui.transition;
 
+import funkin.data.character.CharacterData;
+import funkin.data.character.CharacterData.CharacterDataParser;
+import funkin.data.character.CharacterData.CharacterRenderType;
 import funkin.data.notestyle.NoteStyleRegistry;
 import flixel.FlxSprite;
 import flixel.math.FlxMath;
@@ -91,6 +94,11 @@ class LoadingState extends MusicBeatSubState
         {
           checkLoadSong(voicePath);
         }
+
+        for (texturePath in collectLevelTexturePaths(playParams))
+        {
+          checkLoadTexture(texturePath);
+        }
       }
 
       checkLibrary('shared');
@@ -136,6 +144,38 @@ class LoadingState extends MusicBeatSubState
         if (callback != null) callback();
       });
     }
+  }
+
+  function checkLoadTexture(path:String):Void
+  {
+    if (FunkinMemory.isTextureCached(path)) return;
+
+    var callback = callbacks?.add('texture:' + path);
+    openfl.Assets.loadBitmapData(path)
+      .onComplete(function(_)
+      {
+        try
+        {
+          FunkinMemory.cacheTexture(path);
+
+          // FlxAnimate fetches spritemaps from OpenFL's BitmapData cache directly;
+          // seed it manually since the FlxGraphic cache disables OpenFL caching.
+          if (path.endsWith('spritemap1.png') #if FEATURE_COMPRESSED_TEXTURES || path.endsWith('spritemap1.astc') #end)
+          {
+            openfl.Assets.getBitmapData(path, true);
+          }
+        }
+        catch (e:Dynamic)
+        {
+          trace('WARNING: Failed to cache texture $path: $e');
+        }
+
+        if (callback != null) callback();
+      })
+      .onError(function(_)
+      {
+        if (callback != null) callback();
+      });
   }
 
   override function beatHit():Bool
@@ -283,7 +323,7 @@ class LoadingState extends MusicBeatSubState
     {
       if (!shouldPreloadLevelAssets) return;
 
-      preloadLevelAssets();
+      preloadLevelAssets(params);
 
       // Cache the note style.
       var songDifficulty = params.targetSong.getDifficulty(params.targetDifficulty, params.targetVariation);
@@ -388,58 +428,130 @@ class LoadingState extends MusicBeatSubState
     return Assets.getLibrary(library) != null;
   }
   #else
-  static function preloadLevelAssets():Void
+  /**
+   * Synchronously cache every texture the target song's stage and characters need,
+   * so `PlayState.create()` finds them in the graphic cache instead of stalling.
+   */
+  static function preloadLevelAssets(params:PlayStateParams):Void
   {
-    // TODO: This section is a hack! Redo this later when we have a proper asset caching system.
-    // FunkinSprite.preparePurgeCache();
-    // funkin.FunkinMemory.purgeSoundCache();
+    for (texturePath in collectLevelTexturePaths(params))
+    {
+      try
+      {
+        FunkinMemory.cacheTexture(texturePath);
 
-    // List all image assets in the level's library.
-
-    // This is crude and I want to remove it when we have a proper asset caching system.
-    // TODO: Get rid of this junk!
-    // var library = PlayStatePlaylist.campaignId != null ? openfl.utils.Assets.getLibrary(PlayStatePlaylist.campaignId) : null;
-
-    // if (library == null) return; // We don't need to do anymore precaching.
-
-    // var assets = library.list(lime.utils.AssetType.IMAGE);
-    // trace('Got ${assets.length} assets: ${assets}');
-
-    // TODO: assets includes non-images! This is a bug with Polymod
-    // for (asset in assets)
-    // {
-    //   // Exclude items of the wrong type.
-    //   var path = '${PlayStatePlaylist.campaignId}:${asset}';
-    //   // TODO DUMB HACK DUMB HACK why doesn't filtering by AssetType.IMAGE above work
-    //   // I will fix this properly later I swear -eric
-    //   if (!path.endsWith('.png')) continue;
-
-    //   new Future<String>(function() {
-    //     FunkinSprite.cacheTexture(path);
-    //     // Another dumb hack: FlxAnimate fetches from OpenFL's BitmapData cache directly and skips the FlxGraphic cache.
-    //     // Since FlxGraphic tells OpenFL to not cache it, we have to do it manually.
-    //     if (path.endsWith('spritemap1.png'))
-    //     {
-    //       trace('Preloading FlxAnimate asset: ${path}');
-    //       openfl.Assets.getBitmapData(path, true);
-    //     }
-    //     return 'Done precaching ${path}';
-    //   }, true);
-
-    //   trace('Queued ${path} for precaching');
-    //   // FunkinSprite.cacheTexture(path);
-    // }
-
-    // FunkinSprite.cacheAllNoteStyleTextures(noteStyle) // This will replace the stuff above!
-    // FunkinSprite.cacheAllCharacterTextures(player)
-    // FunkinSprite.cacheAllCharacterTextures(girlfriend)
-    // FunkinSprite.cacheAllCharacterTextures(opponent)
-    // FunkinSprite.cacheAllStageTextures(stage)
-    // FunkinSprite.cacheAllSongTextures(stage)
-
-    // FunkinSprite.purgeCache();
+        // FlxAnimate fetches spritemaps from OpenFL's BitmapData cache directly;
+        // seed it manually since the FlxGraphic cache disables OpenFL caching.
+        if (texturePath.endsWith('spritemap1.png') #if FEATURE_COMPRESSED_TEXTURES || texturePath.endsWith('spritemap1.astc') #end)
+        {
+          openfl.Assets.getBitmapData(texturePath, true);
+        }
+      }
+      catch (e:Dynamic)
+      {
+        trace('WARNING: Failed to preload texture $texturePath: $e');
+      }
+    }
   }
   #end
+
+  /**
+   * Enumerate every texture the given song's stage and characters will request.
+   * Duplicate paths are removed; missing characters or stage data resolve to nothing.
+   */
+  static function collectLevelTexturePaths(params:PlayStateParams):Array<String>
+  {
+    var seen:Map<String, Bool> = new Map<String, Bool>();
+    var result:Array<String> = [];
+
+    var chart:Null<SongDifficulty> = params.targetSong?.getDifficulty(params.targetDifficulty ?? Constants.DEFAULT_DIFFICULTY,
+      params.targetVariation ?? Constants.DEFAULT_VARIATION);
+    if (chart == null) return result;
+
+    var stageId:String = chart.stage ?? Constants.DEFAULT_STAGE;
+    var stageEntry:Null<Stage> = funkin.data.stage.StageRegistry.instance.fetchEntry(stageId);
+    var stageData = stageEntry?._data;
+    if (stageData != null)
+    {
+      var directory:String = stageData.directory ?? '';
+      for (dataProp in stageData.props)
+      {
+        if (dataProp.assetPath == null || dataProp.assetPath.startsWith('#')) continue;
+
+        var texturePath:String;
+        var isAnimated:Bool = dataProp.animations != null && dataProp.animations.length > 0;
+        if (isAnimated && dataProp.animType == 'animateatlas')
+        {
+          var atlasKey:String = directory != '' ? Paths.animateAtlas(dataProp.assetPath, directory) : Paths.animateAtlas(dataProp.assetPath);
+          texturePath = '$atlasKey/spritemap1.png';
+        }
+        else
+        {
+          texturePath = Paths.image(dataProp.assetPath);
+        }
+
+        if (!seen.exists(texturePath))
+        {
+          seen.set(texturePath, true);
+          result.push(texturePath);
+        }
+      }
+    }
+
+    var characters = chart.characters;
+    if (characters != null)
+    {
+      for (charId in [characters.player, characters.girlfriend, characters.opponent])
+      {
+        collectCharacterTexturePaths(charId, result, seen);
+      }
+    }
+
+    return result;
+  }
+
+  static function collectCharacterTexturePaths(charId:String, result:Array<String>, seen:Map<String, Bool>):Void
+  {
+    if (charId == null || charId == '') return;
+
+    var data:Null<CharacterData> = CharacterDataParser.fetchCharacterData(charId);
+    if (data == null) return;
+
+    var pushPath:String -> Void = function(texturePath:String)
+    {
+      if (texturePath == '' || seen.exists(texturePath)) return;
+      seen.set(texturePath, true);
+      result.push(texturePath);
+    };
+
+    switch (data.renderType)
+    {
+      case CharacterRenderType.AnimateAtlas:
+        pushPath(atlasSpritemapPath(data.assetPath));
+      case CharacterRenderType.MultiAnimateAtlas:
+        for (anim in data.animations)
+        {
+          var animPath:String = anim.assetPath ?? '';
+          if (animPath != '') pushPath(atlasSpritemapPath(animPath));
+        }
+      case CharacterRenderType.MultiSparrow:
+        pushPath(Paths.image(data.assetPath));
+        for (anim in data.animations)
+        {
+          var animPath:String = anim.assetPath ?? '';
+          if (animPath != '') pushPath(Paths.image(animPath));
+        }
+      default:
+        pushPath(Paths.image(data.assetPath));
+    }
+  }
+
+  static function atlasSpritemapPath(assetPath:String):String
+  {
+    var assetLibrary:String = Paths.getLibrary(assetPath);
+    var strippedPath:String = Paths.stripLibrary(assetPath);
+    return '${Paths.animateAtlas(strippedPath, assetLibrary)}/spritemap1.png';
+  }
 
   override function destroy():Void
   {

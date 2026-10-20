@@ -3175,9 +3175,6 @@ class PlayState extends MusicBeatSubState
     playerStrumline.noteVibrations.tryNoteVibration();
   }
 
-  // TEMP DEBUG: "correct hits count as misses" diagnosis — logs the first 30 hits (strip before commit).
-  var dbgHitCount:Int = 0;
-
   function goodNoteHit(note:NoteSprite, input:PreciseInputEvent, ?strumline:Strumline):Void
   {
     if (strumline == null) strumline = playerStrumline;
@@ -3194,13 +3191,6 @@ class PlayState extends MusicBeatSubState
 
     var score = Scoring.scoreNote(noteDiff, PBOT1);
     var daRating = Scoring.judgeNote(noteDiff, PBOT1);
-
-    // TEMP DEBUG: capture runtime latency/judgment values (strip before commit).
-    if (dbgHitCount < 30)
-    {
-      dbgHitCount++;
-      funkin.play.stage.LimoRoadkill.dbg('HIT#$dbgHitCount latMs=$inputLatencyMs inTs=${input.timestamp.toFloat()} now=${PreciseInputManager.getCurrentTimestamp().toFloat()} songPos=${Conductor.instance.songPosition} noteT=${note.noteData.time} diff=$noteDiff rating=$daRating score=$score');
-    }
 
     var healthChange = 0.0;
     var isComboBreak = false;

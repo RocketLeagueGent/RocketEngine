@@ -12,6 +12,9 @@ import funkin.data.animation.AnimationData;
 import funkin.play.song.Song;
 import funkin.util.Constants;
 import funkin.util.FileUtil;
+import hxjsonast.Json;
+import hxjsonast.Json.JObjectField;
+import hxjsonast.Json.JsonValue;
 
 using StringTools;
 
@@ -803,52 +806,89 @@ class PsychModHandler
    * detected up front and re-wrapped in memory before parsing (a direct legacy
    * attempt would just print parse errors before failing). Legacy-wrapped
    * charts parse directly.
+   *
+   * The chart is string-parsed exactly ONCE into a JSON AST; the flat-chart
+   * rewrap reuses the parsed nodes instead of re-serializing the whole chart,
+   * which halves boot-time parsing for giant modpacks.
    * @return Parsed data, or null when the JSON matches neither format.
    */
   public static function parseChartRaw(raw:String, chartPath:String):Null<FNFLegacyData>
   {
-    var wrapped:Null<Dynamic> = wrapFlatPsychChart(raw);
-    if (wrapped != null) return FNFLegacyImporter.parseLegacyDataRaw(haxe.Json.stringify(wrapped), chartPath);
+    var ast:Json;
+    try
+    {
+      ast = hxjsonast.Parser.parse(raw, chartPath);
+    }
+    catch (e:hxjsonast.Error)
+    {
+      // Malformed JSON: let the string parser produce the standard error report.
+      return FNFLegacyImporter.parseLegacyDataRaw(raw, chartPath);
+    }
 
-    return FNFLegacyImporter.parseLegacyDataRaw(raw, chartPath);
+    var wrapped:Null<Json> = wrapFlatPsychChartAst(ast);
+    return FNFLegacyImporter.parseLegacyDataAst(wrapped ?? ast, raw, chartPath);
   }
 
   /**
-   * Re-wrap a flat Psych chart in the nested `song` object the Legacy importer needs.
-   * @return The wrapped chart, or null when the raw JSON is not a flat Psych chart.
+   * Re-wrap a flat Psych chart in the nested `song` object the Legacy importer needs,
+   * reusing the already-parsed AST nodes (no re-serialize).
+   * @return The wrapped chart, or null when the AST is not a flat Psych chart.
    */
-  static function wrapFlatPsychChart(raw:String):Null<Dynamic>
+  static function wrapFlatPsychChartAst(ast:Json):Null<Json>
   {
-    try
+    switch (ast.value)
     {
-      var json:Dynamic = haxe.Json.parse(raw);
-      if (json == null) return null;
-
-      var songField:Dynamic = Reflect.field(json, 'song');
-      // Flat Psych chart: "song" is the song-name string, notes live at root.
-      if (!Std.isOfType(songField, String) || Reflect.field(json, 'notes') == null) return null;
-
-      return {
-        song: {
-          song: songField,
-          player1: Reflect.field(json, 'player1') ?? 'bf',
-          player2: Reflect.field(json, 'player2') ?? 'dad',
-          bpm: Reflect.field(json, 'bpm') ?? Constants.DEFAULT_BPM,
-          speed: Reflect.field(json, 'speed') ?? 1.0,
-          stageDefault: Reflect.field(json, 'stage'),
-          gfVersion: Reflect.field(json, 'gfVersion'),
-          needsVoices: Reflect.field(json, 'needsVoices'),
-          notes: Reflect.field(json, 'notes'),
-          events: Reflect.field(json, 'events'),
-          format: Reflect.field(json, 'format'),
-          disableNoteRGB: Reflect.field(json, 'disableNoteRGB')
+      case JObject(fields):
+        var songNameValue:Null<Json> = null;
+        var hasNotes:Bool = false;
+        for (field in fields)
+        {
+          if (field.name == 'notes')
+          {
+            hasNotes = true;
+          }
+          else if (field.name == 'song')
+          {
+            switch (field.value.value)
+            {
+              case JString(_): songNameValue = field.value;
+              default:
+            }
+          }
         }
-      };
+
+        // Flat Psych chart: "song" is the song-name string, notes live at root.
+        if (songNameValue == null || !hasNotes) return null;
+
+        var songFields:Array<JObjectField> = [new JObjectField('song', songNameValue.pos, songNameValue)];
+        appendChartField(fields, songFields, 'player1', null, new Json(JString('bf'), ast.pos));
+        appendChartField(fields, songFields, 'player2', null, new Json(JString('dad'), ast.pos));
+        appendChartField(fields, songFields, 'bpm', null, new Json(JNumber(Std.string(Constants.DEFAULT_BPM)), ast.pos));
+        appendChartField(fields, songFields, 'speed', null, new Json(JNumber('1'), ast.pos));
+        appendChartField(fields, songFields, 'stage', 'stageDefault');
+        appendChartField(fields, songFields, 'gfVersion');
+        appendChartField(fields, songFields, 'needsVoices');
+        appendChartField(fields, songFields, 'notes');
+        appendChartField(fields, songFields, 'events');
+        appendChartField(fields, songFields, 'format');
+        appendChartField(fields, songFields, 'disableNoteRGB');
+
+        var wrappedSong:Json = new Json(JObject(songFields), ast.pos);
+        return new Json(JObject([new JObjectField('song', ast.pos, wrappedSong)]), ast.pos);
+      default:
+        return null;
     }
-    catch (e:Dynamic)
+  }
+
+  static function appendChartField(rootFields:Array<JObjectField>, songFields:Array<JObjectField>, name:String, ?rename:String, ?fallback:Json):Void
+  {
+    for (field in rootFields)
     {
-      return null;
+      if (field.name != name) continue;
+      songFields.push(new JObjectField(rename ?? name, field.namePos, field.value));
+      return;
     }
+    if (fallback != null) songFields.push(new JObjectField(rename ?? name, fallback.pos, fallback));
   }
 
   static function looksLikePsychMod(modPath:String):Bool

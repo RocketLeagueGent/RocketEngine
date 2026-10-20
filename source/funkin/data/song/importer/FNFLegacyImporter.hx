@@ -34,6 +34,30 @@ class FNFLegacyImporter
   }
 
   /**
+   * Build typed Legacy data from an already-parsed JSON AST, skipping the string parse
+   * that `parseLegacyDataRaw` performs. Callers that parsed the source for format
+   * detection reuse that parse here instead of round-tripping the chart through
+   * `Json.stringify` (a full re-serialize + re-parse of multi-megabyte charts).
+   * @param ast The parsed JSON AST.
+   * @param sourceText The original JSON text (only used to locate error positions).
+   * @param fileName The file name to report in errors.
+   * @return Parsed data, or null when the JSON contains errors.
+   */
+  public static function parseLegacyDataAst(ast:hxjsonast.Json, sourceText:String, fileName:String = 'raw'):Null<FNFLegacyData>
+  {
+    var parser = new json2object.JsonParser<FNFLegacyData>([], new json2object.PositionUtils(sourceText), json2object.Error.ErrorType.NONE, true);
+    parser.loadJson(ast);
+
+    if (parser.errors.length > 0)
+    {
+      trace('[FNFLegacyImporter] Error parsing JSON data from ' + fileName + ':');
+      for (error in parser.errors) DataError.printError(error);
+      return null;
+    }
+    return parser.value;
+  }
+
+  /**
    * @param data The raw parsed JSON data to migrate, as a Dynamic.
    * @param difficulty
    * @return SongMetadata

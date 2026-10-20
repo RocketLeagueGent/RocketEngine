@@ -26,7 +26,7 @@ import flixel.math.FlxRect;
  */
 class StoryStagePreview
 {
-  static final MAX_CACHED:Int = 4;
+  static final MAX_CACHED:Int = 3;
 
   static var cache:Map<String, StoryStagePreview> = [];
   static var cacheOrder:Array<String> = [];

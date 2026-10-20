@@ -109,6 +109,9 @@ class StoryMenuState extends MusicBeatState
   var originalCamBg:FlxColor = FlxColor.BLACK;
   var stageCamTargetZoom:Float = 1.0;
   var stageCamTargetScroll:FlxPoint = new FlxPoint();
+  var stagePreviewRefreshDelay:Float = -1;
+  var stagePreviewIdleTime:Float = 0;
+  var stagePreviewPrefetched:Bool = false;
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -341,13 +344,36 @@ class StoryMenuState extends MusicBeatState
     Conductor.instance.update();
 
     highScoreLerp = Std.int(MathUtil.snap(MathUtil.smoothLerpPrecision(highScoreLerp, highScore, elapsed, 0.307), highScore, 1));
+    final scoreTextValue:String = 'LEVEL SCORE: ${FlxStringUtil.formatMoney(highScoreLerp, false, true)}';
+    if (scoreText.text != scoreTextValue) scoreText.text = scoreTextValue;
 
-    var commaSeparated:Bool = true;
-    scoreText.text = 'LEVEL SCORE: ${FlxStringUtil.formatMoney(highScoreLerp, false, commaSeparated)}';
-
-    levelTitleText.text = currentLevel.getTitle();
+    final titleValue:String = currentLevel.getTitle();
+    if (levelTitleText.text != titleValue) levelTitleText.text = titleValue;
 
     levelTitleText.x = FlxG.width - (levelTitleText.width + Math.max(10, FullScreenScaleMode.gameNotchSize.x)); // Right align.
+
+    if (stagePreviewRefreshDelay >= 0)
+    {
+      stagePreviewRefreshDelay -= elapsed;
+      stagePreviewIdleTime = 0;
+      stagePreviewPrefetched = false;
+      if (stagePreviewRefreshDelay <= 0)
+      {
+        stagePreviewRefreshDelay = -1;
+        refreshStagePreview();
+      }
+    }
+    else if (!stagePreviewPrefetched)
+    {
+      // While the menu sits still, warm the adjacent week's preview so the
+      // next scroll step builds instantly.
+      stagePreviewIdleTime += elapsed;
+      if (stagePreviewIdleTime >= 0.8)
+      {
+        stagePreviewPrefetched = true;
+        prefetchNextStagePreview();
+      }
+    }
 
     handleKeyPresses();
 
@@ -790,7 +816,29 @@ class StoryMenuState extends MusicBeatState
       }
     }
 
-    refreshStagePreview();
+    scheduleStagePreviewRefresh();
+  }
+
+  /**
+   * Debounce the preview build: fast week-scrolling builds only the week you
+   * settle on, not every week you cross (each build = stage parse + CREATE +
+   * three character fetches). The static background shows until it fires.
+   */
+  function scheduleStagePreviewRefresh():Void
+  {
+    stagePreviewRefreshDelay = 0.15;
+  }
+
+  function prefetchNextStagePreview():Void
+  {
+    final currentIndex:Int = levelList.indexOf(currentLevelId);
+    if (currentIndex < 0 || currentIndex + 1 >= levelList.length) return;
+
+    final nextId:String = levelList[currentIndex + 1];
+    final nextLevel:Null<Level> = LevelRegistry.instance.fetchEntry(nextId);
+    if (nextLevel == null || !nextLevel.isVisible()) return;
+
+    StoryStagePreview.fetchForLevel(nextId, currentDifficultyId);
   }
 
   /**

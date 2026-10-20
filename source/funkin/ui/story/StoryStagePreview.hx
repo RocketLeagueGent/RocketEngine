@@ -8,6 +8,7 @@ import funkin.modding.events.ScriptEventDispatcher;
 import funkin.play.character.BaseCharacter;
 import funkin.play.song.Song.SongDifficulty;
 import funkin.play.stage.Stage;
+import funkin.Paths;
 import funkin.util.Constants;
 
 /**
@@ -74,6 +75,21 @@ class StoryStagePreview
 
   static function build(levelId:String, difficulty:String):Null<StoryStagePreview>
   {
+    // Stage and character scripts resolve bare asset paths (Paths.image('bg')) through
+    // the current level's asset redirect. PlayState gets this from selectLevel() before
+    // gameplay; the menu browses weeks without selecting them, so set it just for the
+    // build window and restore afterwards so later lookups are unaffected.
+    var previousLevel:Null<String> = Paths.getCurrentLevel();
+    Paths.setCurrentLevel(levelId);
+
+    var built = buildForLevel(levelId, difficulty);
+
+    Paths.setCurrentLevel(previousLevel);
+    return built;
+  }
+
+  static function buildForLevel(levelId:String, difficulty:String):Null<StoryStagePreview>
+  {
     var level = LevelRegistry.instance.fetchEntry(levelId);
     var songIds = level?.getSongs() ?? [];
     if (songIds.length == 0) return null;
@@ -106,9 +122,9 @@ class StoryStagePreview
     var result = new StoryStagePreview(levelId, stage);
 
     var charIds = diff.characters;
-    if (charIds?.girlfriend != null && charIds.girlfriend != '') result.girlfriend = CharacterDataParser.fetchCharacter(charIds.girlfriend);
-    if (charIds?.player != null && charIds.player != '') result.boyfriend = CharacterDataParser.fetchCharacter(charIds.player);
-    if (charIds?.opponent != null && charIds.opponent != '') result.opponent = CharacterDataParser.fetchCharacter(charIds.opponent);
+    if (charIds?.girlfriend != null && charIds.girlfriend != '') result.girlfriend = CharacterDataParser.fetchCharacter(charIds.girlfriend, false, stage);
+    if (charIds?.player != null && charIds.player != '') result.boyfriend = CharacterDataParser.fetchCharacter(charIds.player, false, stage);
+    if (charIds?.opponent != null && charIds.opponent != '') result.opponent = CharacterDataParser.fetchCharacter(charIds.opponent, false, stage);
 
     if (result.girlfriend != null) stage.addCharacter(result.girlfriend, GF);
     if (result.boyfriend != null) stage.addCharacter(result.boyfriend, BF);

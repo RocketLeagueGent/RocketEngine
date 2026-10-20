@@ -15,6 +15,7 @@ import funkin.play.character.SparrowCharacter;
 import funkin.play.character.MultiSparrowCharacter;
 import funkin.play.character.MultiAnimateAtlasCharacter;
 import funkin.play.character.PackerCharacter;
+import funkin.play.stage.Stage;
 import funkin.util.assets.DataAssets;
 import funkin.util.VersionUtil;
 import haxe.Json;
@@ -223,9 +224,11 @@ class CharacterDataParser
    * Fetches data for a character and returns a BaseCharacter instance,
    * ready to be added to the scene.
    * @param charId The character ID to fetch.
+   * @param stage Optional stage to bind to the character before the CREATE event,
+   *              so stage-aware scripts (gf, nene, etc.) work outside PlayState.
    * @return The character instance, or null if the character was not found.
    */
-  public static function fetchCharacter(charId:String, debug:Bool = false):Null<BaseCharacter>
+  public static function fetchCharacter(charId:String, debug:Bool = false, ?stage:Stage):Null<BaseCharacter>
   {
     #if sys
     if (charId != null && charId != '' && !characterCache.exists(charId))
@@ -301,6 +304,7 @@ class CharacterDataParser
     trace('Successfully instantiated character (${debug ? 'debug' : 'stable'}): ${charId}');
 
     char.debug = debug;
+    if (stage != null) char.currentStage = stage;
 
     // Call onCreate only in the fetchCharacter() function, not at application initialization.
     ScriptEventDispatcher.callEvent(char, new ScriptEvent(CREATE));

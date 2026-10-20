@@ -28,6 +28,11 @@ class Paths implements ConsoleClass
     }
   }
 
+  public static function getCurrentLevel():Null<String>
+  {
+    return currentLevel;
+  }
+
   public static function stripLibrary(path:String):String
   {
     var parts:Array<String> = path.split(':');

@@ -905,11 +905,46 @@ class Strumline extends FlxSpriteGroup
     });
   }
 
+  /**
+   * Count alive sprites versus total pool size for this strumline's note, hold, and splash pools.
+   * Used by gameplay performance diagnostics to detect pool leaks (unbounded pool growth).
+   * @return Array of [aliveNotes, totalNotes, aliveHolds, totalHolds, aliveSplashes, totalSplashes].
+   */
+  public function countPoolUsage():Array<Int>
+  {
+    var result:Array<Int> = [0, 0, 0, 0, 0, 0];
+
+    for (note in notes.members)
+    {
+      if (note != null && note.alive) result[0]++;
+    }
+    result[1] = notes.members.length;
+
+    for (holdNote in holdNotes.members)
+    {
+      if (holdNote != null && holdNote.alive) result[2]++;
+    }
+    result[3] = holdNotes.members.length;
+
+    for (splash in noteSplashes.members)
+    {
+      if (splash != null && splash.alive) result[4]++;
+    }
+    result[5] = noteSplashes.members.length;
+
+    return result;
+  }
+
   #if FEATURE_GHOST_TAPPING
   function updateGhostTapTimer(elapsed:Float):Void
   {
     // If it's still our turn, don't update the ghost tap timer.
-    if (getNotesOnScreen().length > 0) return;
+    // Scan directly instead of calling getNotesOnScreen(): this runs every frame,
+    // and the filter there allocates a closure plus a new array each call.
+    for (note in notes.members)
+    {
+      if (note != null && note.alive && !note.hasBeenHit) return;
+    }
 
     ghostTapTimer -= elapsed;
 

@@ -1089,9 +1089,24 @@ class PlayState extends MusicBeatSubState
     return true;
   }
 
+  var poolTraceTimer:Float = 4.0;
+
   override public function update(elapsed:Float):Void
   {
     if (criticalFailure) return;
+
+    poolTraceTimer -= elapsed;
+    if (poolTraceTimer <= 0)
+    {
+      poolTraceTimer = 4.0;
+      if (generatedMusic)
+      {
+        var playerStats:Array<Int> = playerStrumline.countPoolUsage();
+        var opponentStats:Array<Int> = opponentStrumline.countPoolUsage();
+        trace('[PERF] pools player notes ${playerStats[0]}/${playerStats[1]} holds ${playerStats[2]}/${playerStats[3]} splashes ${playerStats[4]}/${playerStats[5]}'
+          + ' | opponent notes ${opponentStats[0]}/${opponentStats[1]} holds ${opponentStats[2]}/${opponentStats[3]} splashes ${opponentStats[4]}/${opponentStats[5]}');
+      }
+    }
 
     super.update(elapsed);
 

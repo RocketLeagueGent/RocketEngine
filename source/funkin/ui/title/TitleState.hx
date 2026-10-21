@@ -399,6 +399,21 @@ class TitleState extends MusicBeatState
     textGroup.add(coolText);
   }
 
+  function addMoreImage(imageId:String, scale:Float = 0.66):Void
+  {
+    if (credGroup == null || textGroup == null) return;
+
+    HapticUtil.vibrate();
+
+    var coolImage:FunkinSprite = new FunkinSprite();
+    coolImage.loadGraphic(Paths.image(imageId));
+    coolImage.setGraphicSize(Std.int(coolImage.width * scale));
+    coolImage.updateHitbox();
+    coolImage.screenCenter(X);
+    coolImage.y += (textGroup.length * 60) + 200 - ((coolImage.height - 60) / 2);
+    textGroup.add(coolImage);
+  }
+
   function deleteCoolText():Void
   {
     if (credGroup == null || textGroup == null) return;
@@ -439,7 +454,7 @@ class TitleState extends MusicBeatState
             case 5:
               createCoolText(['Associated', 'with']);
             case 7:
-              addMoreText('Pana');
+              addMoreImage('credits/pana');
             case 8:
               deleteCoolText();
             case 9:

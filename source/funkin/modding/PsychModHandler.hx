@@ -1135,6 +1135,7 @@ class PsychModHandler
     var official:String = PolymodHandler.getModFolder();
     if (safeIsDirectory(official)) roots.push(official);
     if (official != 'mods' && safeIsDirectory('mods')) roots.push('mods');
+    if (safeIsDirectory('assets/mods')) roots.push('assets/mods');
     return roots;
   }
 

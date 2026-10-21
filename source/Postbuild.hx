@@ -12,10 +12,39 @@ using tools.AnsiUtil;
 class Postbuild
 {
   static inline final BUILD_TIME_FILE:String = '.build_time';
+  static inline final MODS_README_SOURCE:String = 'templates/mods/README.txt';
 
   static function main():Void
   {
     printBuildTime();
+    ensureModsFolders();
+  }
+
+  /**
+   * Ensure every built target has a `mods` folder with a README,
+   * so players (and web hosts) immediately see where to drop mods.
+   */
+  static function ensureModsFolders():Void
+  {
+    if (!FileSystem.exists(MODS_README_SOURCE) || !FileSystem.isDirectory("export")) return;
+
+    for (config in FileSystem.readDirectory("export"))
+    {
+      var configPath = 'export/$config';
+      if (!FileSystem.isDirectory(configPath)) continue;
+
+      for (platform in FileSystem.readDirectory(configPath))
+      {
+        var binPath = '$configPath/$platform/bin';
+        if (!FileSystem.exists(binPath) || !FileSystem.isDirectory(binPath)) continue;
+
+        var modsPath = '$binPath/mods';
+        if (!FileSystem.exists(modsPath)) FileSystem.createDirectory(modsPath);
+
+        var readmePath = '$modsPath/README.txt';
+        if (!FileSystem.exists(readmePath)) File.copy(MODS_README_SOURCE, readmePath);
+      }
+    }
   }
 
   static function printBuildTime():Void

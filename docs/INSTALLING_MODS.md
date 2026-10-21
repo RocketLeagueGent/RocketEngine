@@ -1,14 +1,25 @@
 # HTML5/Web
-1. Nope
+1. Make sure your web server serves the build's `mods` folder alongside the game files.
+2. Put each mod into a single `.zip` file named after the mod, and place the zips in the `mods` folder.
+3. Create `mods/modsList.txt` listing every zip, one file name per line:
+   ```
+   MyMod.zip
+   AnotherMod.zip
+   ```
+   Lines starting with `;` or `#` are ignored.
+4. Reload the page. The game fetches the listed mod zips over HTTP at startup.
+   If `modsList.txt` is missing, the game boots with no web mods (never blocks startup).
 
 # Windows
 1. Start the game at least once. This will create a `mods` folder if it doesn't already exist, alongside the executable.
 2. Extract the mod you downloaded from its ZIP file, and place the mod folder into the game's `mods` folder.
+   You can also use the `assets/mods` folder next to the executable — both locations are scanned.
 3. Restart the game. The game should detect the mod and start with it.
 
 # Linux
 1. Start the game at least once. This will create a `mods` folder if it doesn't already exist, alongside the executable.
 2. Extract the mod you downloaded from its ZIP file, and place the mod folder into the game's `mods` folder.
+   You can also use the `assets/mods` folder next to the executable — both locations are scanned.
 3. Restart the game. The game should detect the mod and start with it.
 
 # MacOS

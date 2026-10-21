@@ -68,9 +68,18 @@ class Main extends Sprite
     // You can remove this line if you want to read debug messages.
     openfl.utils._internal.Log.level = openfl.utils._internal.Log.LogLevel.INFO;
 
+    #if html5
+    // Web builds fetch mod zips from the served `mods` folder over HTTP before booting.
+    funkin.modding.PolymodHandler.loadEnabledModsAsync(bootAfterMods);
+    #else
     // Load the user's enabled mod list (seeded with every installed mod on first run).
     funkin.modding.PolymodHandler.loadEnabledMods();
+    bootAfterMods();
+    #end
+  }
 
+  function bootAfterMods():Void
+  {
     // Also index Psych Engine format mods (folders without a Polymod manifest).
     funkin.modding.PsychModHandler.scanMods();
 

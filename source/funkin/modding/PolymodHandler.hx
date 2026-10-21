@@ -24,6 +24,20 @@ import polymod.backends.PolymodAssets.PolymodAssetType;
 import polymod.format.ParseRules.TextFileFormat;
 import polymod.Polymod;
 
+using StringTools;
+
+#if html5
+import haxe.io.Bytes;
+import openfl.events.Event;
+import openfl.events.IOErrorEvent;
+import openfl.events.SecurityErrorEvent;
+import openfl.net.URLLoader;
+import openfl.net.URLLoaderDataFormat;
+import openfl.net.URLRequest;
+import openfl.utils.ByteArray;
+import polymod.fs.MemoryZipFileSystem;
+#end
+
 /**
  * A class for interacting with Polymod, the atomic modding framework for Haxe.
  */
@@ -95,6 +109,8 @@ class PolymodHandler
     #if sys
     if (FileUtil.directoryExists(MOD_FOLDER)) roots.push(MOD_FOLDER);
     if (MOD_FOLDER != 'mods' && FileUtil.directoryExists('mods')) roots.push('mods');
+    // Mods can also be dropped into the build's own assets folder.
+    if (FileUtil.directoryExists('assets/mods')) roots.push('assets/mods');
     if (roots.length == 0) roots.push(MOD_FOLDER);
     #else
     roots.push(MOD_FOLDER);
@@ -104,13 +120,15 @@ class PolymodHandler
 
   /**
    * If the mods folder doesn't exist, create it.
-   * Also creates the secondary `mods` folder when the primary root is elsewhere.
+   * Also creates the secondary `mods` folder and the `assets/mods` folder
+   * when they are missing, so players always see where to drop mods.
    */
   public static function createModRoot():Void
   {
     FileUtil.createDirIfNotExists(MOD_FOLDER);
     #if sys
     if (MOD_FOLDER != 'mods') FileUtil.createDirIfNotExists('mods');
+    FileUtil.createDirIfNotExists('assets/mods');
     #end
   }
 
@@ -172,6 +190,122 @@ class PolymodHandler
     trace('Initializing Polymod (using no mods)...');
     loadModsByDir([]);
   }
+
+  #if html5
+  static final WEB_MOD_FOLDER:String = 'mods';
+  static final WEB_MOD_TIMEOUT_MILLISECONDS:Int = 8000;
+
+  /**
+   * Web builds have no file system, so mods are served from the `mods` folder
+   * of the web server as `.zip` files, listed one per line in `mods/modsList.txt`.
+   * Fetches every listed mod zip over HTTP before the game boots,
+   * then loads the enabled mods as usual.
+   * @param onComplete Called when fetching finishes (or fails), so boot always continues.
+   */
+  public static function loadEnabledModsAsync(onComplete:Void->Void):Void
+  {
+    trace('Scanning for web mods in "$WEB_MOD_FOLDER"...');
+
+    if (modFileSystem == null) modFileSystem = buildFileSystem();
+    var zipFileSystem:Null<MemoryZipFileSystem> = Std.downcast(modFileSystem, MemoryZipFileSystem);
+    if (zipFileSystem == null)
+    {
+      trace('Web mods unavailable: unexpected mod file system.');
+      loadEnabledMods();
+      onComplete();
+      return;
+    }
+
+    var pendingFetches:Int = 1;
+    var finished:Bool = false;
+
+    function finish():Void
+    {
+      if (finished) return;
+      finished = true;
+      loadEnabledMods();
+      onComplete();
+    }
+
+    fetchText('$WEB_MOD_FOLDER/modsList.txt', function(listText:Null<String>):Void
+    {
+      if (listText != null)
+      {
+        for (rawLine in listText.split('\n'))
+        {
+          var zipName:String = rawLine.trim();
+          // Blank lines and disabled mods are skipped, like Psych's modsList.txt.
+          if (zipName.length == 0 || zipName.startsWith(';') || zipName.startsWith('#')) continue;
+          if (!zipName.endsWith('.zip')) zipName += '.zip';
+
+          pendingFetches++;
+          fetchBytes('$WEB_MOD_FOLDER/$zipName', function(bytes:Null<Bytes>):Void
+          {
+            if (bytes != null)
+            {
+              trace('Loaded web mod "$zipName" (${bytes.length} bytes).');
+              zipFileSystem.addZipFile(zipName, bytes);
+            }
+            else
+            {
+              trace('Web mod "$zipName" was not found on the server, skipping.');
+            }
+            pendingFetches--;
+            if (pendingFetches == 0) finish();
+          });
+        }
+      }
+      else
+      {
+        trace('No "$WEB_MOD_FOLDER/modsList.txt" on the server, web mods disabled.');
+      }
+
+      pendingFetches--;
+      if (pendingFetches == 0) finish();
+    });
+
+    // Never block boot for more than a few seconds, even if the server stalls.
+    haxe.Timer.delay(finish, WEB_MOD_TIMEOUT_MILLISECONDS);
+  }
+
+  static function fetchText(url:String, onComplete:Null<String>->Void):Void
+  {
+    var loader:URLLoader = new URLLoader();
+    loader.dataFormat = URLLoaderDataFormat.TEXT;
+    loader.addEventListener(Event.COMPLETE, (_) -> onComplete(Std.string(loader.data)));
+    loader.addEventListener(IOErrorEvent.IO_ERROR, (_) -> onComplete(null));
+    loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, (_) -> onComplete(null));
+    try
+    {
+      loader.load(new URLRequest(url));
+    }
+    catch (e:Dynamic)
+    {
+      onComplete(null);
+    }
+  }
+
+  static function fetchBytes(url:String, onComplete:Null<Bytes>->Void):Void
+  {
+    var loader:URLLoader = new URLLoader();
+    loader.dataFormat = URLLoaderDataFormat.BINARY;
+    loader.addEventListener(Event.COMPLETE, (_) ->
+    {
+      var bytes:Bytes = cast(loader.data, ByteArray);
+      onComplete(bytes);
+    });
+    loader.addEventListener(IOErrorEvent.IO_ERROR, (_) -> onComplete(null));
+    loader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, (_) -> onComplete(null));
+    try
+    {
+      loader.load(new URLRequest(url));
+    }
+    catch (e:Dynamic)
+    {
+      onComplete(null);
+    }
+  }
+  #end
 
   /**
    * Load all the mods with the directories they're in.

@@ -110,6 +110,8 @@ class SongEventRegistry
     eventCache.clear();
   }
 
+  static var warnedUnhandledKinds:Map<String, Bool> = [];
+
   public static function handleEvent(data:SongEventData):Void
   {
     var eventHandler:Null<SongEvent> = getEvent(data.eventKind);
@@ -118,9 +120,10 @@ class SongEventRegistry
     {
       eventHandler.handleEvent(data);
     }
-    else
+    else if (!warnedUnhandledKinds.exists(data.eventKind))
     {
-      trace('WARNING: No event handler for event with kind: ${data.eventKind}');
+      warnedUnhandledKinds.set(data.eventKind, true);
+      trace('WARNING: No event handler for event with kind: ${data.eventKind} (further warnings for this kind are suppressed)');
     }
 
     data.activated = true;
@@ -147,9 +150,11 @@ class SongEventRegistry
    * @param currentTime The current time in milliseconds.
    * @param startIndex The index to start querying from.
    *   Defaults to the index of the last event handled.
+   * @param maxResults Optional cap on how many events to return this call. When capped,
+   *   the cached index stops at the first unreturned due event so they're picked up next call.
    * @return The list of events which haven't been handled yet.
    */
-  public static function queryEvents(events:Array<SongEventData>, currentTime:Float, ?startIndex:Int):Array<SongEventData>
+  public static function queryEvents(events:Array<SongEventData>, currentTime:Float, ?startIndex:Int, ?maxResults:Int):Array<SongEventData>
   {
     startIndex ??= nextEventIndex;
 
@@ -160,6 +165,12 @@ class SongEventRegistry
       if (events[i].activated) continue;
 
       if (events[i].time > currentTime)
+      {
+        nextEventIndex = i;
+        return result;
+      }
+
+      if (maxResults != null && result.length >= maxResults)
       {
         nextEventIndex = i;
         return result;

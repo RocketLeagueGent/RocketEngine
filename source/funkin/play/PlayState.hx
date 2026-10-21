@@ -1531,19 +1531,25 @@ class PlayState extends MusicBeatSubState
     openSubState(gameOverSubState);
   }
 
+  static final MAX_EVENTS_PER_FRAME:Int = 128;
+
   function processSongEvents():Void
   {
     // Query and activate song events.
     // TODO: Check that these work appropriately even when songPosition is less than 0, to play events during countdown.
     if (songEvents.length > 0)
     {
-      var songEventsToActivate:Array<SongEventData> = SongEventRegistry.queryEvents(songEvents, Conductor.instance.songPosition);
+      var songEventsToActivate:Array<SongEventData> = SongEventRegistry.queryEvents(songEvents, Conductor.instance.songPosition, null, MAX_EVENTS_PER_FRAME);
 
       if (songEventsToActivate.length > 0)
       {
-        trace('Found ${songEventsToActivate.length} event(s) to activate.');
-        // TEMP DEBUG: confirm the query side fires (roadkill QA).
-        funkin.play.stage.LimoRoadkill.dbg('PlayState activated ${songEventsToActivate.length} event(s) at ${Conductor.instance.songPosition}');
+        var staleSkipped:Int = 0;
+        var lastStaleKind:Null<String> = null;
+        var lastStaleTime:Float = 0;
+        var failedDispatches:Int = 0;
+        var lastFailedKind:Null<String> = null;
+        var lastFailedError:Dynamic = null;
+
         for (event in songEventsToActivate)
         {
           // If an event is trying to play, but it's over 1 second old, skip it.
@@ -1554,7 +1560,9 @@ class PlayState extends MusicBeatSubState
             var eventHandler:Null<SongEvent> = SongEventRegistry.getEvent(event.eventKind);
             if (eventHandler == null || !eventHandler.processOldEvents)
             {
-              trace('PlayState: SKIPPED stale event "${event.eventKind}" at ${event.time} (age ${eventAge}ms).');
+              staleSkipped++;
+              lastStaleKind = event.eventKind;
+              lastStaleTime = event.time;
               event.activated = true;
               continue;
             }
@@ -1584,8 +1592,19 @@ class PlayState extends MusicBeatSubState
           }
           catch (e:Dynamic)
           {
-            trace('PlayState: FAILED to dispatch song event "${event.eventKind}" at ${event.time}: $e');
+            failedDispatches++;
+            lastFailedKind = event.eventKind;
+            lastFailedError = e;
           }
+        }
+
+        if (staleSkipped > 0)
+        {
+          trace('PlayState: skipped ${staleSkipped} stale song event(s), last="${lastStaleKind}" at ${lastStaleTime}.');
+        }
+        if (failedDispatches > 0)
+        {
+          trace('PlayState: FAILED to dispatch ${failedDispatches} song event(s), last="${lastFailedKind}": ${lastFailedError}');
         }
       }
     }

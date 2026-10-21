@@ -673,6 +673,9 @@ class Strumline extends FlxSpriteGroup
     }
   }
 
+  static final MAX_NOTES_SPAWNED_PER_FRAME:Int = 256;
+  static final MAX_SPAWN_TIME_SECONDS:Float = 0.004;
+
   /**
    * Called every frame to update the position and hitbox of each child note.
    */
@@ -689,6 +692,9 @@ class Strumline extends FlxSpriteGroup
     var hitWindowStart:Float = conductorInUse.songPosition - Constants.HIT_WINDOW_MS;
     var renderWindowStart:Float = conductorInUse.songPosition + renderDistanceMs;
 
+    var spawnBudget:Int = MAX_NOTES_SPAWNED_PER_FRAME;
+    var spawnDeadline:Float = haxe.Timer.stamp() + MAX_SPAWN_TIME_SECONDS;
+
     for (noteIndex in nextNoteIndex...noteData.length)
     {
       var note:Null<SongNoteData> = noteData[noteIndex];
@@ -700,6 +706,9 @@ class Strumline extends FlxSpriteGroup
         continue;
       }
       if (note.time > renderWindowStart) break; // Note is too far ahead to render
+      if (spawnBudget <= 0 || haxe.Timer.stamp() >= spawnDeadline) break; // Defer the rest to the next frame
+
+      spawnBudget--;
 
       // trace("Strumline: Rendering note at index " + noteIndex + " with strum time " + note.time);
 
@@ -728,7 +737,11 @@ class Strumline extends FlxSpriteGroup
 
       // If the note is miss
       var isOffscreen:Bool = isDownscroll ? note.y > FlxG.height : note.y < -note.height;
-      if (note.handledMiss && isOffscreen)
+      if ((note.handledMiss || note.hasBeenHit) && isOffscreen)
+      {
+        killNote(note);
+      }
+      else if (conductorInUse.songPosition > note.strumTime + Constants.HIT_WINDOW_MS + renderDistanceMs)
       {
         killNote(note);
       }
@@ -754,9 +767,9 @@ class Strumline extends FlxSpriteGroup
       final magicNumberIGuess:Float = 8;
       var renderWindowEnd:Float = holdNote.strumTime + holdNote.fullSustainLength + Constants.HIT_WINDOW_MS + (renderDistanceMs / magicNumberIGuess);
 
-      if (holdNote.missedNote && conductorInUse.songPosition >= renderWindowEnd)
+      if (conductorInUse.songPosition >= renderWindowEnd)
       {
-        // Hold note is offscreen, kill it.
+        // Hold note is fully past the render window, kill it regardless of state.
         holdNote.visible = false;
         holdNote.kill(); // Do not destroy! Recycling is faster.
       }

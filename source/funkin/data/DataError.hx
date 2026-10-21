@@ -4,6 +4,8 @@ import json2object.Position;
 import json2object.Position.Line;
 import json2object.Error;
 
+using funkin.util.AnsiUtil;
+
 @:nullSafety
 class DataError
 {

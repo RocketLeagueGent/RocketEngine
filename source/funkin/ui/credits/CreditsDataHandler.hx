@@ -87,17 +87,30 @@ class CreditsDataHandler
   {
     if (CREDITS_DATA == null) CREDITS_DATA = parseCreditsData(fetchCreditsData());
 
+    // If the JSON is missing or fails to parse, fall back to the built-in crew list,
+    // so the credits screen can never crash due to bad data.
+    if (CREDITS_DATA == null) CREDITS_DATA = getFallback();
+
     return CREDITS_DATA;
   }
 
   static function fetchCreditsData():funkin.data.JsonFile
   {
     #if !macro
-    var rawJson:String = openfl.Assets.getText(CREDITS_DATA_PATH).trim();
+    var rawJson:Null<String> = openfl.Assets.getText(CREDITS_DATA_PATH);
+
+    if (rawJson == null)
+    {
+      trace('[CREDITS] Missing credits data at ${CREDITS_DATA_PATH}');
+      return {
+        fileName: CREDITS_DATA_PATH,
+        contents: ""
+      };
+    }
 
     return {
       fileName: CREDITS_DATA_PATH,
-      contents: rawJson
+      contents: rawJson.trim()
     };
     #else
     return {
@@ -110,7 +123,7 @@ class CreditsDataHandler
   static function parseCreditsData(file:JsonFile):Null<CreditsData>
   {
     #if !macro
-    if (file.contents == null) return null;
+    if (file.contents == null || file.contents.trim().length == 0) return null;
 
     var parser = new json2object.JsonParser<CreditsData>();
     parser.ignoreUnknownVariables = false;

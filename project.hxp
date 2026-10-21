@@ -792,9 +792,9 @@ class Project extends HXProject
     // Should be false unless explicitly requested.
     GITHUB_BUILD.apply(this, false);
     EXCLUDE_ARMV7.apply(this, false);
+    HARDCODED_CREDITS.apply(this, false);
 
     // Should be true unless explicitly requested.
-    HARDCODED_CREDITS.apply(this, true);
     UNLOCK_EVERYTHING.apply(this, true);
 
     // Should be true only on web builds.

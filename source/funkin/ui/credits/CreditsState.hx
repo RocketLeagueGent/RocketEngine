@@ -70,18 +70,17 @@ class CreditsState extends MusicBeatState
       optionText.snapToPosition();
       grpOptions.add(optionText);
 
-      if (isSelectable)
-      {
-        if (curSelected == -1) curSelected = i;
+      if (!isSelectable) optionText.alignment = CENTERED;
 
-        var icon:FlxSprite = new FlxSprite().loadGraphic(Paths.image('credits/' + (row.icon ?? 'missing_icon')));
+      var iconPath:String = (row.icon != null && row.icon.length > 0) ? row.icon : 'missing_icon';
+      if (isSelectable || row.icon != null)
+      {
+        if (isSelectable && curSelected == -1) curSelected = i;
+
+        var icon:FlxSprite = new FlxSprite().loadGraphic(Paths.image('credits/$iconPath'));
         icon.ID = i;
         iconArray.push(icon);
         add(icon);
-      }
-      else
-      {
-        optionText.alignment = CENTERED;
       }
     }
 
@@ -186,7 +185,14 @@ class CreditsState extends MusicBeatState
     {
       var item:Alphabet = grpOptions.members[icon.ID];
       if (item == null) continue;
-      icon.x = item.x + item.width + 10;
+      if (item.text == null || item.text.length == 0)
+      {
+        icon.x = item.x - icon.width / 2;
+      }
+      else
+      {
+        icon.x = item.x + item.width + 10;
+      }
       icon.y = item.y;
     }
 

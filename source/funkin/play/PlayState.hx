@@ -879,6 +879,7 @@ class PlayState extends MusicBeatSubState
       trace('WARNING: PlayState instance already exists. This should not happen.');
     }
     instance = this;
+    var createStamp:Float = haxe.Timer.stamp();
     #if !mobile
     // TODO: Figure out how to do the flair for charting mode!! I can't figure it out for the love of god. -Zack
     if (!isChartingMode) FlxG.autoPause = false;
@@ -936,10 +937,14 @@ class PlayState extends MusicBeatSubState
     add(timeTxt);
     timeTxt.cameras = [camHUD];
 
+    var phaseStamp:Float = haxe.Timer.stamp();
     if (!isMinimalMode)
     {
       initStage();
+      trace('[PERF] PlayState initStage: ${Std.int((haxe.Timer.stamp() - phaseStamp) * 1000)}ms');
+      phaseStamp = haxe.Timer.stamp();
       initCharacters();
+      trace('[PERF] PlayState initCharacters: ${Std.int((haxe.Timer.stamp() - phaseStamp) * 1000)}ms');
     }
     else
     {
@@ -976,7 +981,9 @@ class PlayState extends MusicBeatSubState
     #end
 
     // Read the song's note data and pass it to the strumlines.
+    phaseStamp = haxe.Timer.stamp();
     generateSong();
+    trace('[PERF] PlayState generateSong: ${Std.int((haxe.Timer.stamp() - phaseStamp) * 1000)}ms');
 
     // Reset the camera's zoom and force it to focus on the camera follow point.
     resetCamera();
@@ -1024,6 +1031,8 @@ class PlayState extends MusicBeatSubState
 
     // Psych parity: scripts receive onCreatePost once the state is fully built.
     funkin.modding.psychlua.PsychLuaHandler.callOnLuas('onCreatePost', [], true);
+
+    trace('[PERF] PlayState.create total: ${Std.int((haxe.Timer.stamp() - createStamp) * 1000)}ms');
   }
 
   public function togglePauseButton(visible:Bool = false):Void
@@ -2478,6 +2487,8 @@ class PlayState extends MusicBeatSubState
     SongEventRegistry.resetEvents(songEvents);
     trace('PlayState: loaded ${songEvents.length} song event(s).');
 
+    var regenStamp:Float = haxe.Timer.stamp();
+
     // Reset the notes on each strumline.
     var playerNoteData:Array<SongNoteData> = [];
     var opponentNoteData:Array<SongNoteData> = [];
@@ -2521,8 +2532,12 @@ class PlayState extends MusicBeatSubState
     }
 
 
+    trace('[PERF] regenNoteData partition ${builtNoteData.length} notes: ${Std.int((haxe.Timer.stamp() - regenStamp) * 1000)}ms');
+
+    regenStamp = haxe.Timer.stamp();
     playerStrumline.applyNoteData(playerNoteData);
     opponentStrumline.applyNoteData(opponentNoteData);
+    trace('[PERF] regenNoteData applyNoteData player=${playerNoteData.length} opponent=${opponentNoteData.length}: ${Std.int((haxe.Timer.stamp() - regenStamp) * 1000)}ms');
   }
 
   function onStrumlineNoteIncoming(noteSprite:NoteSprite):Void

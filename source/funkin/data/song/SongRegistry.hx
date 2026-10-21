@@ -117,7 +117,10 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     if (psychSongIds.length > 0)
     {
       log(' INFO '.info() + 'Registering ${psychSongIds.length} Psych Engine mod song(s)...');
-      for (psychSong in funkin.modding.PsychModHandler.buildSongEntries())
+      var psychStamp:Float = haxe.Timer.stamp();
+      var psychSongs = funkin.modding.PsychModHandler.buildSongEntries();
+      trace('[PERF] PsychModHandler.buildSongEntries (${psychSongIds.length} songs): ${Std.int((haxe.Timer.stamp() - psychStamp) * 1000)}ms');
+      for (psychSong in psychSongs)
       {
         if (entries.exists(psychSong.id))
         {

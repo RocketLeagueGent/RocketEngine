@@ -76,7 +76,9 @@ class LoadingState extends MusicBeatSubState
           throw 'Invalid parameter: Target song should not be null';
         }
 
+        var chartStamp:Float = haxe.Timer.stamp();
         playParams.targetSong.cacheCharts(true);
+        trace('[PERF] LoadingState cacheCharts: ${Std.int((haxe.Timer.stamp() - chartStamp) * 1000)}ms');
 
         // Preload the song for the play state.
         var difficulty:String = playParams.targetDifficulty ?? Constants.DEFAULT_DIFFICULTY;
@@ -312,7 +314,9 @@ class LoadingState extends MusicBeatSubState
     // Don't do this if we already provided the music and charts.
     if (!(params.overrideMusic ?? false))
     {
+      var chartStamp:Float = haxe.Timer.stamp();
       params.targetSong.cacheCharts(true);
+      trace('[PERF] LoadingState cacheCharts: ${Std.int((haxe.Timer.stamp() - chartStamp) * 1000)}ms');
     }
 
     var shouldPreloadLevelAssets:Bool = !(params?.minimalMode ?? false);
@@ -323,7 +327,9 @@ class LoadingState extends MusicBeatSubState
     {
       if (!shouldPreloadLevelAssets) return;
 
+      var preloadStamp:Float = haxe.Timer.stamp();
       preloadLevelAssets(params);
+      trace('[PERF] LoadingState preloadLevelAssets: ${Std.int((haxe.Timer.stamp() - preloadStamp) * 1000)}ms');
 
       // Cache the note style.
       var songDifficulty = params.targetSong.getDifficulty(params.targetDifficulty, params.targetVariation);

@@ -1027,6 +1027,9 @@ class Strumline extends FlxSpriteGroup
   /**
    * Apply note data from a chart to this strumline.
    * Note data should be valid and apply only to this strumline.
+   * Charts are verified as time-ordered in O(n) and only sorted when necessary,
+   * using the native O(n log n) sort — insertion sort is quadratic on badly
+   * ordered spam charts (thousands of notes).
    * @param data The note data to apply.
    */
   public function applyNoteData(data:Array<SongNoteData>):Void
@@ -1036,8 +1039,16 @@ class Strumline extends FlxSpriteGroup
     this.noteData = data.copy();
     this.nextNoteIndex = 0;
 
-    // Sort the notes by strumtime.
-    this.noteData.insertionSort(compareNoteData.bind(FlxSort.ASCENDING));
+    var isOrdered:Bool = true;
+    for (i in 1...this.noteData.length)
+    {
+      if (this.noteData[i - 1].time > this.noteData[i].time)
+      {
+        isOrdered = false;
+        break;
+      }
+    }
+    if (!isOrdered) this.noteData.sort(compareNoteData.bind(FlxSort.ASCENDING));
   }
 
   /**

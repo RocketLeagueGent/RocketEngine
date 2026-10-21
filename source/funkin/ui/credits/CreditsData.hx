@@ -23,8 +23,22 @@ typedef CreditsDataRole =
 
 /**
  * A member of a specific person on the Funkin' Crew.
+ *
+ * Optional fields follow Psych Engine's credits format:
+ * a description shown in the bottom bar, a link opened on accept,
+ * an icon from `images/credits`, and a background tint color.
  */
 typedef CreditsDataMember =
 {
   var line:String;
+  @:optional
+  var description:String;
+  @:optional
+  var link:String;
+  @:optional
+  var icon:String;
+  @:optional
+  var color:String;
+  @:optional @:default(true)
+  var selectable:Bool;
 }

@@ -1,143 +1,104 @@
 package funkin.ui.credits;
 
+import flixel.group.FlxGroup.FlxTypedGroup;
+import flixel.math.FlxMath;
 import flixel.text.FlxText;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
 import flixel.util.FlxColor;
 import funkin.audio.FunkinSound;
-import flixel.FlxSprite;
+import funkin.ui.Alphabet;
+import funkin.ui.Alphabet.Alignment;
 import funkin.ui.mainmenu.MainMenuState;
-import flixel.group.FlxSpriteGroup;
-import funkin.util.TouchUtil;
-import funkin.ui.credits.CreditsData.CreditsDataRole;
-import funkin.ui.credits.CreditsData.CreditsDataMember;
+import flixel.FlxSprite;
+
+using StringTools;
 
 /**
- * The state used to display the credits scroll.
+ * The credits screen, presented like Psych Engine's credits menu.
+ * Selectable names with icons, per-entry background colors,
+ * a description bar at the bottom, and links that open on accept.
+ *
+ * Ported from Psych Engine 1.0.4's `CreditsState`.
  */
 class CreditsState extends MusicBeatState
 {
-  /**
-   * The height the credits should start at.
-   * Make this an instanced variable so it gets set by the constructor.
-   */
-  final STARTING_HEIGHT = FlxG.height;
+  var curSelected:Int = -1;
+
+  var grpOptions:FlxTypedGroup<Alphabet>;
+  var iconArray:Array<FlxSprite> = [];
+  var rows:Array<CreditsMenuRow> = [];
+
+  var bg:FlxSprite;
+  var descText:FlxText;
+  var descBox:FlxSprite;
+  var intendedColor:FlxColor = FlxColor.BLACK;
+  var moveTween:FlxTween = null;
 
   /**
-   * The padding on each side of the screen.
+   * The vertical offset used to position the description bar.
+   * Same value Psych Engine uses.
    */
-  static final SCREEN_PAD = 24;
+  static final OFFSET_THING:Float = -75;
 
-  /**
-   * The width of the screen the credits should maximally fill up.
-   * Make this an instanced variable so it gets set by the constructor.
-   */
-  final FULL_WIDTH = FlxG.width - (SCREEN_PAD * 2);
-
-  /**
-   * The font to use to display the text.
-   * To use a font from the `assets` folder, use `Paths.font(...)`.
-   * Choose something that will render Unicode properly.
-   */
-  #if windows
-  static final CREDITS_FONT = 'Consolas';
-  #elseif mac
-  static final CREDITS_FONT = 'Menlo';
-  #else
-  static final CREDITS_FONT = "Courier New";
-  #end
-
-  /**
-   * The size of the font.
-   */
-  static final CREDITS_FONT_SIZE = 24;
-
-  static final CREDITS_HEADER_FONT_SIZE = 32;
-
-  /**
-   * The color of the text itself.
-   */
-  static final CREDITS_FONT_COLOR = FlxColor.WHITE;
-
-  /**
-   * The color of the text's outline.
-   */
-  static final CREDITS_FONT_STROKE_COLOR = FlxColor.BLACK;
-
-  /**
-   * The speed the credits scroll at, in pixels per second.
-   */
-  static final CREDITS_SCROLL_BASE_SPEED = 100.0;
-
-  /**
-   * The speed the credits scroll at while accept keybind or spacebar is held, in pixels per second.
-   */
-  static final CREDITS_SCROLL_FAST_SPEED = CREDITS_SCROLL_BASE_SPEED * 4.0;
-
-  /**
-   * The speed the credits scroll at while the pause keybind is held, in pixels per second.
-   */
-  static final CREDITS_SCROLL_PAUSE_SPEED = 0.0;
-
-  /**
-   * The actual sprites and text used to display the credits.
-   */
-  var creditsGroup:FlxSpriteGroup;
-
-  var scrollPaused:Bool = false;
-  var backersToBuild:Array<String>;
-  var entriesToBuild:Array<CreditsEntry>;
-
-  public function new()
-  {
-    super();
-  }
+  var quitting:Bool = false;
+  var holdTime:Float = 0;
 
   override public function create():Void
   {
     super.create();
 
-    #if ios
-    var fix = new FlxText();
-    fix.font = CREDITS_FONT;
-    fix.draw();
-    #end
+    buildRows();
 
-    backersToBuild = CreditsDataHandler.fetchBackerEntries();
+    bg = new FlxSprite(Paths.image('menuDesat'));
+    bg.antialiasing = true;
+    bg.screenCenter();
+    add(bg);
 
-    entriesToBuild = [];
-    for (entry in CreditsDataHandler.CREDITS_DATA.entries)
+    grpOptions = new FlxTypedGroup<Alphabet>();
+    add(grpOptions);
+
+    for (i in 0...rows.length)
     {
-      entriesToBuild.push({
-        data: entry,
-        lineIndexToBuild: 0,
-        backerIndexToBuild: 0,
-        hasBuiltHeader: (entry.header == null),
-        hasBuiltBody: (entry.body.length == 0),
-        hasBuiltBackers: (!entry.appendBackers || backersToBuild.length == 0)
-      });
+      var row:CreditsMenuRow = rows[i];
+      var isSelectable:Bool = row.selectable;
+
+      var optionText:Alphabet = new Alphabet(FlxG.width / 2, 300, row.label, !isSelectable);
+      optionText.isMenuItem = true;
+      optionText.targetY = i;
+      optionText.changeX = false;
+      optionText.snapToPosition();
+      grpOptions.add(optionText);
+
+      if (isSelectable)
+      {
+        if (curSelected == -1) curSelected = i;
+
+        var icon:FlxSprite = new FlxSprite().loadGraphic(Paths.image('credits/' + (row.icon ?? 'missing_icon')));
+        icon.ID = i;
+        iconArray.push(icon);
+        add(icon);
+      }
+      else
+      {
+        optionText.alignment = CENTERED;
+      }
     }
 
-    // Background
-    var bg = new FlxSprite(Paths.image('menuDesat'));
-    bg.scrollFactor.x = 0;
-    bg.scrollFactor.y = 0;
-    bg.setGraphicSize(Std.int(FlxG.width));
-    bg.updateHitbox();
-    bg.x = 0;
-    bg.y = 0;
-    bg.alpha = 0.1;
-    bg.visible = true;
-    bg.color = 0xFFB57EDC; // Lavender
-    // add(bg);
+    descBox = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
+    descBox.alpha = 0.36;
+    add(descBox);
 
-    // TODO: Once we need to display Kickstarter backers,
-    // make this use a recycled pool so we don't kill performance.
-    creditsGroup = new FlxSpriteGroup();
-    creditsGroup.x = Math.max(funkin.ui.FullScreenScaleMode.gameNotchSize.x, SCREEN_PAD);
-    creditsGroup.y = STARTING_HEIGHT;
+    descText = new FlxText(50, FlxG.height + OFFSET_THING - 25, 1180, "", 32);
+    descText.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, CENTER);
+    descText.scrollFactor.set();
+    add(descText);
 
-    add(creditsGroup);
+    if (curSelected == -1) curSelected = 0;
+    bg.color = colorFromString(rows[curSelected].color);
+    intendedColor = bg.color;
+    changeSelection(0);
 
-    // Music
     FunkinSound.playMusic('freeplayRandom', {
       startingVolume: 0.0,
       overrideExisting: true,
@@ -151,144 +112,197 @@ class CreditsState extends MusicBeatState
     #end
   }
 
-  var creditsLineY:Float = 0;
-
-  function buildCreditsEntryLine(entry:CreditsEntry):Void
-  {
-    if (!entry.hasBuiltHeader)
-    {
-      var header:FlxText = buildCreditsLine(entry.data.header, creditsLineY, true, CreditsSide.Left);
-      creditsLineY += CREDITS_HEADER_FONT_SIZE + (header.textField.numLines * CREDITS_HEADER_FONT_SIZE);
-      entry.hasBuiltHeader = true;
-      return;
-    }
-
-    if (!entry.hasBuiltBody)
-    {
-      var lineData:CreditsDataMember = entry.data.body[entry.lineIndexToBuild];
-      var line:FlxText = buildCreditsLine(lineData.line, creditsLineY, false, CreditsSide.Left);
-      creditsLineY += CREDITS_FONT_SIZE * line.textField.numLines;
-      entry.lineIndexToBuild++;
-
-      if (entry.lineIndexToBuild >= entry.data.body.length)
-      {
-        entry.hasBuiltBody = true;
-      }
-      return;
-    }
-
-    if (!entry.hasBuiltBackers)
-    {
-      var backer:String = backersToBuild[entry.backerIndexToBuild];
-      creditsGroup.add(buildCreditsLine(backer, creditsLineY, false, CreditsSide.Left));
-      creditsLineY += CREDITS_FONT_SIZE;
-
-      entry.backerIndexToBuild++;
-      if (entry.backerIndexToBuild >= backersToBuild.length)
-      {
-        entry.hasBuiltBackers = true;
-      }
-      return;
-    }
-  }
-
-  function buildCreditsLine(text:String, yPos:Float, header:Bool, side:CreditsSide = CreditsSide.Center):FlxText
-  {
-    // CreditsSide.Center: Full screen width
-    // CreditsSide.Left: Left half of screen
-    // CreditsSide.Right: Right half of screen
-    var xPos = (side == CreditsSide.Right) ? (FULL_WIDTH / 2) : 0;
-    var width = (side == CreditsSide.Center) ? FULL_WIDTH : (FULL_WIDTH / 2);
-    var size = header ? CREDITS_HEADER_FONT_SIZE : CREDITS_FONT_SIZE;
-
-    // using a cast since creditsGroup is FlxSpriteGroup
-    // we could also do FlxTypedSpriteGroup<FlxText>
-    var creditsLine:FlxText = cast(creditsGroup.recycle(() -> new FlxText()), FlxText);
-    creditsLine.x = xPos + creditsGroup.x;
-    creditsLine.y = yPos + creditsGroup.y;
-    creditsLine.fieldWidth = width;
-    creditsLine.text = text;
-    creditsLine.bold = header;
-    creditsLine.setFormat(CREDITS_FONT, size, CREDITS_FONT_COLOR, FlxTextAlign.LEFT, FlxTextBorderStyle.OUTLINE, CREDITS_FONT_STROKE_COLOR, true);
-
-    return creditsLine;
-  }
-
-  function killOffScreenLines():Void
-  {
-    creditsGroup.forEachExists(function(creditsLine:FlxSprite)
-    {
-      if (creditsLine.y + creditsLine.height <= 0)
-      {
-        creditsLine.kill();
-      }
-    });
-  }
-
-  function buildNextLine():Void
-  {
-    // no more entriesToBuild
-    if (entriesToBuild.length == 0)
-    {
-      return;
-    }
-
-    // line is off-screen
-    if (creditsGroup.y + creditsLineY >= FlxG.height)
-    {
-      return;
-    }
-
-    var entry:CreditsEntry = entriesToBuild[0];
-    buildCreditsEntryLine(entry);
-
-    // check if everything has been built
-    if (!entry.hasBuiltHeader || !entry.hasBuiltBody || !entry.hasBuiltBackers)
-    {
-      return;
-    }
-
-    entriesToBuild.shift();
-
-    // offset that each entry has
-    creditsLineY += CREDITS_FONT_SIZE * 2.5;
-  }
-
   override public function update(elapsed:Float):Void
   {
-    super.update(elapsed);
-
-    killOffScreenLines();
-    buildNextLine();
-
-    if (!scrollPaused)
+    if (FlxG.sound.music != null && FlxG.sound.music.volume < 0.7)
     {
-      // TODO: Replace with whatever the special note button is.
-      if (FlxG.keys.pressed.ENTER || FlxG.keys.pressed.SPACE #if mobile || TouchUtil.pressed && !TouchUtil.overlaps(backButton) #end)
+      FlxG.sound.music.volume += 0.5 * elapsed;
+    }
+
+    if (!quitting)
+    {
+      if (rows.length > 1)
       {
-        // Move the whole group by the base scroll speed.
-        creditsGroup.y -= CREDITS_SCROLL_FAST_SPEED * elapsed;
+        var shiftMult:Int = 1;
+        if (FlxG.keys.pressed.SHIFT) shiftMult = 3;
+
+        if (controls.UI_UP_P)
+        {
+          changeSelection(-shiftMult);
+          holdTime = 0;
+        }
+        if (controls.UI_DOWN_P)
+        {
+          changeSelection(shiftMult);
+          holdTime = 0;
+        }
+
+        if (controls.UI_DOWN || controls.UI_UP)
+        {
+          var checkLastHold:Int = Math.floor((holdTime - 0.5) * 10);
+          holdTime += elapsed;
+          var checkNewHold:Int = Math.floor((holdTime - 0.5) * 10);
+
+          if (holdTime > 0.5 && checkNewHold - checkLastHold > 0)
+          {
+            changeSelection((checkNewHold - checkLastHold) * (controls.UI_UP ? -shiftMult : shiftMult));
+          }
+        }
       }
-      else if (controls.PAUSE || FlxG.keys.pressed.SHIFT)
+
+      var selectedRow:CreditsMenuRow = rows[curSelected];
+      if (controls.ACCEPT && selectedRow.link != null && selectedRow.link.length > 4)
       {
-        // Stop the whole group from moving.
-        creditsGroup.y -= CREDITS_SCROLL_PAUSE_SPEED * elapsed;
+        FlxG.openURL(selectedRow.link);
       }
-      else
+      if (controls.BACK_P)
       {
-        // Move the whole group by the base scroll speed.
-        creditsGroup.y -= CREDITS_SCROLL_BASE_SPEED * elapsed;
+        FunkinSound.playOnce(Paths.sound('cancelMenu'));
+        exit();
+        quitting = true;
       }
     }
-    if (controls.BACK_P || hasEnded())
+
+    for (item in grpOptions.members)
     {
-      exit();
+      if (item == null) continue;
+      if (!item.bold)
+      {
+        var lerpVal:Float = Math.exp(-elapsed * 12);
+        if (item.targetY == 0)
+        {
+          var lastX:Float = item.x;
+          item.screenCenter(X);
+          item.x = FlxMath.lerp(item.x - 70, lastX, lerpVal);
+        }
+        else
+        {
+          item.x = FlxMath.lerp(200 + -40 * Math.abs(item.targetY), item.x, lerpVal);
+        }
+      }
+    }
+
+    for (icon in iconArray)
+    {
+      var item:Alphabet = grpOptions.members[icon.ID];
+      if (item == null) continue;
+      icon.x = item.x + item.width + 10;
+      icon.y = item.y;
+    }
+
+    if (descBox.visible)
+    {
+      descBox.x = descText.x - 10;
+      descBox.y = descText.y - 10;
+    }
+
+    super.update(elapsed);
+  }
+
+  function changeSelection(change:Int = 0):Void
+  {
+    FunkinSound.playOnce(Paths.sound('scrollMenu'));
+
+    do
+    {
+      curSelected = FlxMath.wrap(curSelected + change, 0, rows.length - 1);
+    }
+    while (!rows[curSelected].selectable);
+
+    var newColor:FlxColor = colorFromString(rows[curSelected].color);
+    if (newColor != intendedColor)
+    {
+      intendedColor = newColor;
+      FlxTween.cancelTweensOf(bg);
+      FlxTween.color(bg, 1.0, bg.color, intendedColor);
+    }
+
+    for (num in 0...grpOptions.members.length)
+    {
+      var item:Alphabet = grpOptions.members[num];
+      if (item == null) continue;
+      item.targetY = num - curSelected;
+      if (rows[num].selectable)
+      {
+        item.alpha = 0.6;
+        if (item.targetY == 0) item.alpha = 1;
+      }
+    }
+
+    descText.text = rows[curSelected].description ?? '';
+    if (descText.text.trim().length > 0)
+    {
+      descText.visible = descBox.visible = true;
+      descText.y = FlxG.height - descText.height + OFFSET_THING - 60;
+
+      if (moveTween != null) moveTween.cancel();
+      moveTween = FlxTween.tween(descText, {y: descText.y + 75}, 0.25, {ease: FlxEase.sineOut});
+
+      descBox.setGraphicSize(Std.int(descText.width + 20), Std.int(descText.height + 25));
+      descBox.updateHitbox();
+    }
+    else
+    {
+      descText.visible = descBox.visible = false;
     }
   }
 
-  function hasEnded():Bool
+  /**
+   * Flatten the credit entries into menu rows,
+   * inserting a spacer between sections like Psych's blank separators.
+   */
+  function buildRows():Void
   {
-    return creditsGroup.getFirstExisting() == null && entriesToBuild.length == 0;
+    rows = [];
+
+    for (entry in CreditsDataHandler.CREDITS_DATA.entries)
+    {
+      rows.push({label: entry.header ?? '', description: '', link: null, icon: null, color: '', selectable: false});
+
+      if (entry.body != null)
+      {
+        for (member in entry.body)
+        {
+          rows.push({
+            label: member.line,
+            description: (member.description != null && member.description.length > 0) ? member.description : (entry.header ?? ''),
+            link: member.link,
+            icon: member.icon,
+            color: member.color ?? '',
+            selectable: member.selectable
+          });
+        }
+      }
+
+      rows.push({label: '', description: '', link: null, icon: null, color: '', selectable: false});
+    }
+
+    curSelected = -1;
+    for (i in 0...rows.length)
+    {
+      if (rows[i].selectable)
+      {
+        curSelected = i;
+        break;
+      }
+    }
+    if (curSelected == -1) curSelected = 0;
+  }
+
+  /**
+   * Parse a hex color string like Psych's `CoolUtil.colorFromString`.
+   * Returns black when the string is missing or invalid.
+   */
+  static function colorFromString(colorString:String):FlxColor
+  {
+    if (colorString == null || colorString.trim().length == 0) return FlxColor.BLACK;
+
+    var colorHex:String = colorString.trim();
+    if (colorHex.startsWith('#')) colorHex = '0xFF' + colorHex.substr(1);
+    else if (!colorHex.startsWith('0x')) colorHex = '0xFF$colorHex';
+
+    var parsed:Null<Int> = Std.parseInt(colorHex);
+    return FlxColor.fromInt(parsed ?? 0);
   }
 
   function exit():Void
@@ -296,26 +310,14 @@ class CreditsState extends MusicBeatState
     FlxG.keys.enabled = false;
     FlxG.switchState(() -> new MainMenuState());
   }
-
-  override public function destroy():Void
-  {
-    super.destroy();
-  }
 }
 
-enum CreditsSide
+typedef CreditsMenuRow =
 {
-  Left;
-  Center;
-  Right;
-}
-
-typedef CreditsEntry =
-{
-  var data:CreditsDataRole;
-  var lineIndexToBuild:Int;
-  var backerIndexToBuild:Int;
-  var hasBuiltHeader:Bool;
-  var hasBuiltBody:Bool;
-  var hasBuiltBackers:Bool;
+  var label:String;
+  var description:String;
+  var link:Null<String>;
+  var icon:Null<String>;
+  var color:String;
+  var selectable:Bool;
 }

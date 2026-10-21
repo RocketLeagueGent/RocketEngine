@@ -677,6 +677,19 @@ class Strumline extends FlxSpriteGroup
   static final MAX_SPAWN_TIME_SECONDS:Float = 0.004;
 
   /**
+   * On charts scrolling faster than 1x, notes rendered closer than this many
+   * pixels from the previous note on the same column are visually indistinguishable,
+   * so they are sampled out of the spawn pipeline. This bounds spawn throughput
+   * on spam charts without changing how the note wall looks on screen.
+   */
+  static final MIN_VISUAL_PITCH_PX:Float = 6.0;
+
+  /**
+   * The time of the last note spawned on each column, used for visual-pitch sampling.
+   */
+  var lastSpawnedNoteTimes:Array<Float> = [];
+
+  /**
    * Called every frame to update the position and hitbox of each child note.
    */
   public function updateNotes():Void
@@ -695,6 +708,12 @@ class Strumline extends FlxSpriteGroup
     var spawnBudget:Int = MAX_NOTES_SPAWNED_PER_FRAME;
     var spawnDeadline:Float = haxe.Timer.stamp() + MAX_SPAWN_TIME_SECONDS;
 
+    var sampleGapMs:Float = 0.0;
+    if (scrollSpeed > 1)
+    {
+      sampleGapMs = MIN_VISUAL_PITCH_PX / (Constants.PIXELS_PER_MS * scrollSpeed);
+    }
+
     for (noteIndex in nextNoteIndex...noteData.length)
     {
       var note:Null<SongNoteData> = noteData[noteIndex];
@@ -707,6 +726,14 @@ class Strumline extends FlxSpriteGroup
       }
       if (note.time > renderWindowStart) break; // Note is too far ahead to render
       if (spawnBudget <= 0 || haxe.Timer.stamp() >= spawnDeadline) break; // Defer the rest to the next frame
+
+      var column:Int = note.data % keyCount;
+      if (column < 0) column += keyCount;
+      if (sampleGapMs > 0 && note.time - lastSpawnedNoteTimes[column] < sampleGapMs)
+      {
+        nextNoteIndex = noteIndex + 1;
+        continue;
+      }
 
       spawnBudget--;
 
@@ -722,6 +749,8 @@ class Strumline extends FlxSpriteGroup
       nextNoteIndex = noteIndex + 1; // Increment the nextNoteIndex rather than splicing the array, because splicing is slow.
 
       onNoteIncoming.dispatch(noteSprite);
+
+      if (sampleGapMs > 0) lastSpawnedNoteTimes[column] = note.time;
     }
 
     // Update rendering of notes.
@@ -1086,6 +1115,7 @@ class Strumline extends FlxSpriteGroup
 
     this.noteData = data.copy();
     this.nextNoteIndex = 0;
+    this.lastSpawnedNoteTimes = [for (_ in 0...keyCount) Math.NEGATIVE_INFINITY];
 
     var isOrdered:Bool = true;
     for (i in 1...this.noteData.length)

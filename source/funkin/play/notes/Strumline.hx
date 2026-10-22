@@ -67,12 +67,20 @@ class Strumline extends FlxSpriteGroup
    */
   public var useCustomRenderDistance:Bool = false;
 
+  /**
+   * Notes spawn one screen-traversal ahead at the current scroll speed, plus
+   * the hit window and generous slack so a frame-rate dip can never push a
+   * note past its spawn point. Slack keeps the input system safe: with zero
+   * slack, high scroll speeds spawned notes barely before their hit window,
+   * so the earliest note of a wall could be skipped in favor of later ones.
+   */
   function get_renderDistanceMs():Float
   {
     if (useCustomRenderDistance) return customRenderDistanceMs;
-    // Only divide by lower scroll speeds to fix renderDistance being too short.
-    // Dividing by higher scroll speeds breaks the input system by hitting later notes first!
-    return FlxG.height / Constants.PIXELS_PER_MS / (scrollSpeed < 1 ? scrollSpeed : 1);
+
+    final safeSpeed:Float = Math.max(scrollSpeed, 0.01);
+    final screenTraversalMs:Float = FlxG.height / (Constants.PIXELS_PER_MS * safeSpeed);
+    return screenTraversalMs + (Constants.HIT_WINDOW_MS * 2) + 400;
   }
 
   /**
@@ -690,11 +698,26 @@ class Strumline extends FlxSpriteGroup
   var lastSpawnedNoteTimes:Array<Float> = [];
 
   /**
+   * Dead note sprites parked outside the member list, popped in O(1) when a
+   * note needs to be constructed. Replaces the O(pool) getFirstAvailable scan
+   * and keeps member scans proportional to live notes instead of peak notes.
+   */
+  var deadNotePool:Array<NoteSprite> = [];
+
+  /**
+   * Dead sustain trails parked outside the member list, popped in O(1) when a
+   * hold note needs to be constructed.
+   */
+  var deadHoldPool:Array<SustainTrail> = [];
+
+  /**
    * Called every frame to update the position and hitbox of each child note.
    */
   public function updateNotes():Void
   {
     if (noteData.length == 0) return;
+
+    reclaimDeadSprites();
 
     // Ensure note data gets reset if the song happens to loop.
     // NOTE: I had to remove this line because it was causing notes visible during the countdown to be placed multiple times.
@@ -1495,55 +1518,81 @@ class Strumline extends FlxSpriteGroup
   }
 
   /**
-   * Custom recycling behavior for note sprites.
+   * Custom recycling behavior for note sprites. Pops from the free list in
+   * O(1); falls back to allocating when the list is empty.
    */
   function constructNoteSprite():NoteSprite
   {
-    var result:NoteSprite = null;
-
-    // Else, find a note which is inactive so we can revive it.
-    result = this.notes.getFirstAvailable();
+    var result:NoteSprite = deadNotePool.pop();
 
     if (result != null)
     {
-      // Revive and reuse the note.
       result.revive();
-    }
-    else
-    {
-      // The note sprite pool is full and all note splashes are active.
-      // We have to create a new note.
-      result = new NoteSprite(noteStyle);
-      this.notes.add(result);
+      return result;
     }
 
+    result = new NoteSprite(noteStyle);
+    this.notes.add(result);
     return result;
   }
 
   /**
-   * Custom recycling behavior for hold note sprites.
+   * Custom recycling behavior for hold note sprites. Pops from the free list
+   * in O(1); falls back to allocating when the list is empty.
    */
   function constructHoldNoteSprite():SustainTrail
   {
-    var result:SustainTrail = null;
-
-    // Else, find a note which is inactive so we can revive it.
-    result = this.holdNotes.getFirstAvailable();
+    var result:SustainTrail = deadHoldPool.pop();
 
     if (result != null)
     {
-      // Revive and reuse the note.
       result.revive();
-    }
-    else
-    {
-      // The note sprite pool is full and all note splashes are active.
-      // We have to create a new note.
-      result = new SustainTrail(0, 0, noteStyle);
-      this.holdNotes.add(result);
+      return result;
     }
 
+    result = new SustainTrail(0, 0, noteStyle);
+    this.holdNotes.add(result);
     return result;
+  }
+
+  /**
+   * Move dead note and hold sprites out of the member lists into the free
+   * lists, compacting the survivors in place (relative order preserved).
+   * Runs once per updateNotes, so every spawn pays O(1) instead of the old
+   * O(pool) scan, and all per-frame member iterations stay proportional to
+   * live sprites rather than the all-time peak.
+   */
+  function reclaimDeadSprites():Void
+  {
+    final members = notes.members;
+    var writeIndex:Int = 0;
+    for (readIndex in 0...members.length)
+    {
+      final note = members[readIndex];
+      if (note == null || !note.alive)
+      {
+        if (note != null) deadNotePool.push(note);
+        continue;
+      }
+      members[writeIndex] = note;
+      writeIndex++;
+    }
+    members.resize(writeIndex);
+
+    final holdMembers = holdNotes.members;
+    var holdWriteIndex:Int = 0;
+    for (readIndex in 0...holdMembers.length)
+    {
+      final holdNote = holdMembers[readIndex];
+      if (holdNote == null || !holdNote.alive)
+      {
+        if (holdNote != null) deadHoldPool.push(holdNote);
+        continue;
+      }
+      holdMembers[holdWriteIndex] = holdNote;
+      holdWriteIndex++;
+    }
+    holdMembers.resize(holdWriteIndex);
   }
 
   function getXPos(direction:NoteDirection):Float

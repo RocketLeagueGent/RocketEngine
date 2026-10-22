@@ -111,6 +111,10 @@ class StoryMenuState extends MusicBeatState
   var stageCamTargetScroll:FlxPoint = new FlxPoint();
   var stagePreviewRefreshDelay:Float = -1;
   var stagePreviewIdleTime:Float = 0;
+  var difficultyHomesCaptured:Bool = false;
+  var leftDifficultyHome:FlxPoint = new FlxPoint();
+  var rightDifficultyHome:FlxPoint = new FlxPoint();
+  var difficultyHome:FlxPoint = new FlxPoint();
 
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
@@ -390,6 +394,8 @@ class StoryMenuState extends MusicBeatState
       stageCamera.zoom += (stageCamTargetZoom - stageCamera.zoom) * factor;
       stageCamera.scroll.x += (stageCamTargetScroll.x - stageCamera.scroll.x) * factor;
       stageCamera.scroll.y += (stageCamTargetScroll.y - stageCamera.scroll.y) * factor;
+
+      positionDifficultyOverGirlfriend();
     }
 
     super.update(elapsed);
@@ -881,10 +887,37 @@ class StoryMenuState extends MusicBeatState
     if (levelBackground != null) levelBackground.visible = !previewActive;
     if (black != null) black.visible = !previewActive;
 
+    // While the live stage is up, hide every piece of menu chrome except the
+    // difficulty selector, which update() floats over GF.
+    if (levelTitles != null)
+    {
+      for (title in levelTitles.members)
+      {
+        if (title != null) title.visible = !previewActive;
+      }
+    }
+    if (tracklistText != null) tracklistText.visible = !previewActive;
+    if (scoreText != null) scoreText.visible = !previewActive;
+    if (levelTitleText != null) levelTitleText.visible = !previewActive;
+    if (levelProps != null)
+    {
+      for (prop in levelProps.members)
+      {
+        if (prop != null) prop.visible = !previewActive;
+      }
+    }
+
     // The default camera clears itself with an opaque state background every
     // frame, which would paint over the stage camera underneath it. Clear both
-    // transparently while the preview is live, restore otherwise.
-    if (stageCamera != null) FlxG.cameras.bgColor = previewActive ? FlxColor.TRANSPARENT : originalCamBg;
+    // transparently while the preview is live, restore otherwise; the stage
+    // camera itself clears black so the contain-fit letterbox reads as bars.
+    if (stageCamera != null)
+    {
+      stageCamera.bgColor = previewActive ? FlxColor.BLACK : FlxColor.TRANSPARENT;
+      FlxG.cameras.bgColor = previewActive ? FlxColor.TRANSPARENT : originalCamBg;
+    }
+
+    if (!previewActive) restoreDifficultyLayout();
   }
 
   /**
@@ -899,6 +932,52 @@ class StoryMenuState extends MusicBeatState
     final frame = preview.getStageFitFrame();
     stageCamTargetZoom = frame.zoom;
     stageCamTargetScroll.set(frame.scroll.x, frame.scroll.y);
+  }
+
+  /**
+   * While the live stage is up, float the difficulty selector over GF: name
+   * centered on her, arrows flanking it. Uses the stage camera's transform
+   * (screen = (world - scroll) * zoom), matching getStageFitFrame.
+   */
+  function positionDifficultyOverGirlfriend():Void
+  {
+    if (stageCamera == null || difficultySprite == null) return;
+
+    final gfCenter:Null<FlxPoint> = stagePreview?.getGirlfriendCenter();
+    if (gfCenter == null) return;
+
+    if (!difficultyHomesCaptured)
+    {
+      difficultyHomesCaptured = true;
+      leftDifficultyHome.set(leftDifficultyArrow.x, leftDifficultyArrow.y);
+      rightDifficultyHome.set(rightDifficultyArrow.x, rightDifficultyArrow.y);
+      difficultyHome.set(difficultySprite.x, difficultySprite.y);
+    }
+
+    final screenX:Float = (gfCenter.x - stageCamera.scroll.x) * stageCamera.zoom;
+    final screenY:Float = (gfCenter.y - stageCamera.scroll.y) * stageCamera.zoom;
+    gfCenter.put();
+
+    difficultySprite.x = screenX - (difficultySprite.width / 2);
+    difficultySprite.y = screenY - (difficultySprite.height / 2);
+    leftDifficultyArrow.x = difficultySprite.x - leftDifficultyArrow.width - 16;
+    leftDifficultyArrow.y = screenY - (leftDifficultyArrow.height / 2);
+    rightDifficultyArrow.x = difficultySprite.x + difficultySprite.width + 16;
+    rightDifficultyArrow.y = screenY - (rightDifficultyArrow.height / 2);
+  }
+
+  /**
+   * Put the difficulty selector back where the menu normally lays it out when
+   * the live stage preview goes away.
+   */
+  function restoreDifficultyLayout():Void
+  {
+    if (!difficultyHomesCaptured) return;
+
+    difficultyHomesCaptured = false;
+    leftDifficultyArrow.setPosition(leftDifficultyHome.x, leftDifficultyHome.y);
+    rightDifficultyArrow.setPosition(rightDifficultyHome.x, rightDifficultyHome.y);
+    difficultySprite.setPosition(difficultyHome.x, difficultyHome.y);
   }
 
   override function destroy():Void

@@ -159,13 +159,27 @@ class StoryStagePreview
   }
 
   /**
-   * Camera frame for this preview: fit zoom plus scroll showing the stage's
-   * visible content as a whole. The box is anchored on the characters, and
-   * only props near them count as stage dressing — staging/cutscene objects
-   * (truck doors, train sections) stay visible but parked far off-stage and
-   * would otherwise throw the framing off. Zoom never goes above the stage's
-   * gameplay zoom; pixel-style stages (native zoom >= 2) keep their native
-   * zoom and center on the content instead.
+   * World-space center of the girlfriend's graphic, for floating UI over her.
+   * @return The center point, or null if GF is not currently on screen.
+   */
+  public function getGirlfriendCenter():Null<FlxPoint>
+  {
+    if (girlfriend == null || !girlfriend.exists || !girlfriend.visible) return null;
+
+    final bounds = girlfriend.getGraphicBounds();
+    final center = new FlxPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    bounds.put();
+    return center;
+  }
+
+  /**
+   * Camera frame for this preview: the whole stage, contained on screen with
+   * no void beyond its edges. The frame is the largest backdrop member near
+   * the characters, unioned with the characters themselves so nobody gets
+   * cropped; staging/cutscene objects parked far off-stage never count.
+   * Zoom is a pure contain-fit (no gameplay-zoom cap, no floor), so small
+   * stages zoom in until they fill the screen instead of exposing the
+   * surroundings, and large stages zoom out until they fit in full.
    */
   public function getStageFitFrame():{zoom:Float, scroll:FlxPoint}
   {
@@ -205,10 +219,22 @@ class StoryStagePreview
       };
     }
 
+    final charMinX:Float = minX;
+    final charMinY:Float = minY;
+    final charMaxX:Float = maxX;
+    final charMaxY:Float = maxY;
+
     final zoneX:Float = minX - FlxG.width * 0.6;
     final zoneY:Float = minY - FlxG.height * 0.6;
     final zoneMaxX:Float = maxX + FlxG.width * 0.6;
     final zoneMaxY:Float = maxY + FlxG.height * 0.6;
+
+    var backdropArea:Float = 0.0;
+    var backdropMinX:Float = 0.0;
+    var backdropMinY:Float = 0.0;
+    var backdropMaxX:Float = 0.0;
+    var backdropMaxY:Float = 0.0;
+    var foundBackdrop:Bool = false;
 
     if (stage?.members != null)
     {
@@ -225,26 +251,33 @@ class StoryStagePreview
           continue;
         }
 
-        minX = Math.min(minX, bounds.x);
-        minY = Math.min(minY, bounds.y);
-        maxX = Math.max(maxX, bounds.x + bounds.width);
-        maxY = Math.max(maxY, bounds.y + bounds.height);
+        final area:Float = bounds.width * bounds.height;
+        if (area > backdropArea)
+        {
+          backdropArea = area;
+          backdropMinX = bounds.x;
+          backdropMinY = bounds.y;
+          backdropMaxX = bounds.x + bounds.width;
+          backdropMaxY = bounds.y + bounds.height;
+          foundBackdrop = true;
+        }
         bounds.put();
       }
     }
 
-    final FIT_PADDING:Float = 60;
-    minX -= FIT_PADDING;
-    minY -= FIT_PADDING;
-    maxX += FIT_PADDING;
-    maxY += FIT_PADDING;
-
-    var zoom:Float = nativeZoom;
-    if (nativeZoom < 2)
+    if (foundBackdrop)
     {
-      final fitZoom:Float = Math.min(FlxG.width / (maxX - minX), FlxG.height / (maxY - minY));
-      zoom = Math.max(Math.min(fitZoom, nativeZoom), 0.55);
+      minX = Math.min(backdropMinX, charMinX);
+      minY = Math.min(backdropMinY, charMinY);
+      maxX = Math.max(backdropMaxX, charMaxX);
+      maxY = Math.max(backdropMaxY, charMaxY);
     }
+
+    final boxW:Float = Math.max(maxX - minX, 1);
+    final boxH:Float = Math.max(maxY - minY, 1);
+
+    final fitZoom:Float = Math.min(FlxG.width / boxW, FlxG.height / boxH);
+    final zoom:Float = Math.max(Math.min(fitZoom, 6), 0.25);
 
     final center:FlxPoint = new FlxPoint((minX + maxX) / 2, (minY + maxY) / 2);
     return {

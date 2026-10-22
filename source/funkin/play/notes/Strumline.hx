@@ -1519,7 +1519,8 @@ class Strumline extends FlxSpriteGroup
 
   /**
    * Custom recycling behavior for note sprites. Pops from the free list in
-   * O(1); falls back to allocating when the list is empty.
+   * O(1) and re-adds the sprite to the group; falls back to allocating when
+   * the list is empty.
    */
   function constructNoteSprite():NoteSprite
   {
@@ -1528,6 +1529,7 @@ class Strumline extends FlxSpriteGroup
     if (result != null)
     {
       result.revive();
+      this.notes.add(result);
       return result;
     }
 
@@ -1538,7 +1540,8 @@ class Strumline extends FlxSpriteGroup
 
   /**
    * Custom recycling behavior for hold note sprites. Pops from the free list
-   * in O(1); falls back to allocating when the list is empty.
+   * in O(1) and re-adds the sprite to the group; falls back to allocating
+   * when the list is empty.
    */
   function constructHoldNoteSprite():SustainTrail
   {
@@ -1547,6 +1550,7 @@ class Strumline extends FlxSpriteGroup
     if (result != null)
     {
       result.revive();
+      this.holdNotes.add(result);
       return result;
     }
 

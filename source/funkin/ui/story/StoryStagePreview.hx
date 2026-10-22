@@ -26,7 +26,7 @@ import flixel.math.FlxRect;
  */
 class StoryStagePreview
 {
-  static final MAX_CACHED:Int = 12;
+  static final MAX_CACHED:Int = 3;
 
   static var cache:Map<String, StoryStagePreview> = [];
   static var cacheOrder:Array<String> = [];
@@ -179,7 +179,8 @@ class StoryStagePreview
    * cropped; staging/cutscene objects parked far off-stage never count.
    * Zoom is a pure contain-fit (no gameplay-zoom cap, no floor), so small
    * stages zoom in until they fill the screen instead of exposing the
-   * surroundings, and large stages zoom out until they fit in full.
+   * surroundings, and large stages zoom out until they fit in full. Flixel
+   * zooms about the view center, so scroll is center - size/2 at any zoom.
    */
   public function getStageFitFrame():{zoom:Float, scroll:FlxPoint}
   {
@@ -215,7 +216,7 @@ class StoryStagePreview
       final focus:FlxPoint = getCameraFocusPoint();
       return {
         zoom: nativeZoom,
-        scroll: new FlxPoint(focus.x - (FlxG.width / (2 * nativeZoom)), focus.y - (FlxG.height / (2 * nativeZoom)))
+        scroll: new FlxPoint(focus.x - (FlxG.width / 2), focus.y - (FlxG.height / 2))
       };
     }
 
@@ -282,7 +283,7 @@ class StoryStagePreview
     final center:FlxPoint = new FlxPoint((minX + maxX) / 2, (minY + maxY) / 2);
     return {
       zoom: zoom,
-      scroll: new FlxPoint(center.x - (FlxG.width / (2 * zoom)), center.y - (FlxG.height / (2 * zoom)))
+      scroll: new FlxPoint(center.x - (FlxG.width / 2), center.y - (FlxG.height / 2))
     };
   }
 

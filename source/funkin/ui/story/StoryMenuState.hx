@@ -112,8 +112,6 @@ class StoryMenuState extends MusicBeatState
   var stagePreviewRefreshDelay:Float = -1;
   var stagePreviewIdleTime:Float = 0;
   var difficultyHomesCaptured:Bool = false;
-  var leftDifficultyHome:FlxPoint = new FlxPoint();
-  var rightDifficultyHome:FlxPoint = new FlxPoint();
   var difficultyHome:FlxPoint = new FlxPoint();
 
   static var rememberedLevelId:Null<String> = null;
@@ -563,8 +561,7 @@ class StoryMenuState extends MusicBeatState
       buildDifficultySprite();
     }
 
-    leftDifficultyArrow.visible = difficultyList.length > 1;
-    rightDifficultyArrow.visible = difficultyList.length > 1;
+    setDifficultyArrowsVisible(difficultyList.length > 1);
 
     for (index in 0...levelTitles.members.length)
     {
@@ -612,16 +609,7 @@ class StoryMenuState extends MusicBeatState
     currentDifficultyId = difficultyList[currentIndex];
     rememberedDifficulty = currentDifficultyId;
 
-    if (difficultyList.length <= 1)
-    {
-      leftDifficultyArrow.visible = false;
-      rightDifficultyArrow.visible = false;
-    }
-    else
-    {
-      leftDifficultyArrow.visible = true;
-      rightDifficultyArrow.visible = true;
-    }
+    setDifficultyArrowsVisible(difficultyList.length > 1);
 
     if (hasChanged)
     {
@@ -888,7 +876,7 @@ class StoryMenuState extends MusicBeatState
     if (black != null) black.visible = !previewActive;
 
     // While the live stage is up, hide every piece of menu chrome except the
-    // difficulty selector, which update() floats over GF.
+    // difficulty name, which update() floats over GF (arrows stay hidden).
     if (levelTitles != null)
     {
       for (title in levelTitles.members)
@@ -935,9 +923,9 @@ class StoryMenuState extends MusicBeatState
   }
 
   /**
-   * While the live stage is up, float the difficulty selector over GF: name
-   * centered on her, arrows flanking it. Uses the stage camera's transform
-   * (screen = (world - scroll) * zoom), matching getStageFitFrame.
+   * While the live stage is up, float the difficulty name centered over GF.
+   * The arrows stay hidden; uses flixel's camera transform (screen =
+   * (world - scroll - size/2) * zoom + size/2), matching getStageFitFrame.
    */
   function positionDifficultyOverGirlfriend():Void
   {
@@ -949,35 +937,42 @@ class StoryMenuState extends MusicBeatState
     if (!difficultyHomesCaptured)
     {
       difficultyHomesCaptured = true;
-      leftDifficultyHome.set(leftDifficultyArrow.x, leftDifficultyArrow.y);
-      rightDifficultyHome.set(rightDifficultyArrow.x, rightDifficultyArrow.y);
       difficultyHome.set(difficultySprite.x, difficultySprite.y);
     }
 
-    final screenX:Float = (gfCenter.x - stageCamera.scroll.x) * stageCamera.zoom;
-    final screenY:Float = (gfCenter.y - stageCamera.scroll.y) * stageCamera.zoom;
+    final screenX:Float = (gfCenter.x - stageCamera.scroll.x - stageCamera.width * 0.5) * stageCamera.zoom + stageCamera.width * 0.5;
+    final screenY:Float = (gfCenter.y - stageCamera.scroll.y - stageCamera.height * 0.5) * stageCamera.zoom
+      + stageCamera.height * 0.5;
     gfCenter.put();
 
     difficultySprite.x = screenX - (difficultySprite.width / 2);
     difficultySprite.y = screenY - (difficultySprite.height / 2);
-    leftDifficultyArrow.x = difficultySprite.x - leftDifficultyArrow.width - 16;
-    leftDifficultyArrow.y = screenY - (leftDifficultyArrow.height / 2);
-    rightDifficultyArrow.x = difficultySprite.x + difficultySprite.width + 16;
-    rightDifficultyArrow.y = screenY - (rightDifficultyArrow.height / 2);
   }
 
   /**
    * Put the difficulty selector back where the menu normally lays it out when
-   * the live stage preview goes away.
+   * the live stage preview goes away, and bring its arrows back.
    */
   function restoreDifficultyLayout():Void
   {
+    setDifficultyArrowsVisible(getDifficultyList().length > 1);
+
     if (!difficultyHomesCaptured) return;
 
     difficultyHomesCaptured = false;
-    leftDifficultyArrow.setPosition(leftDifficultyHome.x, leftDifficultyHome.y);
-    rightDifficultyArrow.setPosition(rightDifficultyHome.x, rightDifficultyHome.y);
     difficultySprite.setPosition(difficultyHome.x, difficultyHome.y);
+  }
+
+  /**
+   * Arrow visibility follows one rule everywhere: hidden while the live stage
+   * preview floats the difficulty name over GF, otherwise gated on there
+   * being more than one difficulty to choose between.
+   */
+  function setDifficultyArrowsVisible(allowed:Bool):Void
+  {
+    final show:Bool = allowed && stagePreview?.stage == null;
+    leftDifficultyArrow.visible = show;
+    rightDifficultyArrow.visible = show;
   }
 
   override function destroy():Void

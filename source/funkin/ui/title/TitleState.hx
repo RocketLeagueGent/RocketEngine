@@ -30,6 +30,7 @@ class TitleState extends MusicBeatState
   public static var initialized:Bool = false;
 
   var blackScreen:FunkinSprite;
+  var panaSpr:FunkinSprite;
   var credGroup:FlxGroup;
   var textGroup:FlxGroup;
   var curWacky:Array<String> = [];
@@ -159,9 +160,17 @@ class TitleState extends MusicBeatState
 
     blackScreen = bg.clone();
 
+    panaSpr = new FunkinSprite(0, FlxG.height * 0.52);
+    panaSpr.loadGraphic(Paths.image('credits/pana'));
+    panaSpr.setGraphicSize(Std.int(panaSpr.width * 0.8));
+    panaSpr.visible = false;
+    panaSpr.updateHitbox();
+    panaSpr.screenCenter(X);
+
     if (credGroup != null)
     {
       credGroup.add(blackScreen);
+      credGroup.add(panaSpr);
       credGroup.add(textGroup);
     }
 
@@ -454,9 +463,10 @@ class TitleState extends MusicBeatState
             case 5:
               createCoolText(['Associated', 'with']);
             case 7:
-              addMoreImage('credits/pana');
+              if (panaSpr != null) panaSpr.visible = true;
             case 8:
               deleteCoolText();
+              if (panaSpr != null) panaSpr.visible = false;
             case 9:
               createCoolText([curWacky[0]]);
             case 11:

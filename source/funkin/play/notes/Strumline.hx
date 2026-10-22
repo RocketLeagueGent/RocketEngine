@@ -13,6 +13,7 @@ import funkin.graphics.FunkinSprite;
 import funkin.data.song.SongData.SongNoteData;
 import funkin.util.SortUtil;
 import funkin.util.GRhythmUtil;
+import funkin.util.NoteDiagnostics;
 import funkin.play.notes.notekind.NoteKind;
 import funkin.play.notes.notekind.NoteKindManager;
 import flixel.math.FlxPoint;
@@ -718,6 +719,7 @@ class Strumline extends FlxSpriteGroup
     if (noteData.length == 0) return;
 
     reclaimDeadSprites();
+    NoteDiagnostics.maybeFlush();
 
     // Ensure note data gets reset if the song happens to loop.
     // NOTE: I had to remove this line because it was causing notes visible during the countdown to be placed multiple times.
@@ -744,16 +746,22 @@ class Strumline extends FlxSpriteGroup
       if (note.time < songStart || note.time < hitWindowStart)
       {
         // Note is in the past, skip it.
+        NoteDiagnostics.onPastSkip();
         nextNoteIndex = noteIndex + 1;
         continue;
       }
       if (note.time > renderWindowStart) break; // Note is too far ahead to render
-      if (spawnBudget <= 0 || haxe.Timer.stamp() >= spawnDeadline) break; // Defer the rest to the next frame
+      if (spawnBudget <= 0 || haxe.Timer.stamp() >= spawnDeadline)
+      {
+        NoteDiagnostics.onBudgetBreak();
+        break; // Defer the rest to the next frame
+      }
 
       var column:Int = note.data % keyCount;
       if (column < 0) column += keyCount;
       if (sampleGapMs > 0 && note.time - lastSpawnedNoteTimes[column] < sampleGapMs)
       {
+        NoteDiagnostics.onSampledSkip();
         nextNoteIndex = noteIndex + 1;
         continue;
       }
@@ -770,6 +778,7 @@ class Strumline extends FlxSpriteGroup
       }
 
       nextNoteIndex = noteIndex + 1; // Increment the nextNoteIndex rather than splicing the array, because splicing is slow.
+      NoteDiagnostics.onNoteSpawned();
 
       onNoteIncoming.dispatch(noteSprite);
 
@@ -1139,6 +1148,7 @@ class Strumline extends FlxSpriteGroup
     this.noteData = data.copy();
     this.nextNoteIndex = 0;
     this.lastSpawnedNoteTimes = [for (_ in 0...keyCount) Math.NEGATIVE_INFINITY];
+    NoteDiagnostics.onChartApplied(isPlayer, this.noteData.length);
 
     var isOrdered:Bool = true;
     for (i in 1...this.noteData.length)
@@ -1207,6 +1217,7 @@ class Strumline extends FlxSpriteGroup
   public function killNote(note:NoteSprite):Void
   {
     if (note == null) return;
+    NoteDiagnostics.onNoteKill(conductorInUse.songPosition < note.strumTime - Constants.HIT_WINDOW_MS);
     note.visible = false;
     note.kill();
 

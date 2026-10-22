@@ -1,0 +1,126 @@
+package funkin.util;
+
+import haxe.Timer;
+
+/**
+ * Running gameplay counters for the note spawn/kill pipeline, flushed to
+ * note_diag.log next to the executable every few seconds during gameplay.
+ * Each flush reports which path consumed notes (sampling, past-skip, budget
+ * deferral) plus every kill that happened before the note's strum window,
+ * so a single playtest shows exactly where notes are being lost without a
+ * console attached. All counters are O(1) and unconditional.
+ */
+class NoteDiagnostics
+{
+  static final FLUSH_INTERVAL_SECONDS:Float = 5.0;
+
+  static var spawned:Int = 0;
+  static var sampledSkipped:Int = 0;
+  static var pastSkipped:Int = 0;
+  static var budgetBreaks:Int = 0;
+  static var kills:Int = 0;
+  static var earlyKills:Int = 0;
+  static var playerChartNotes:Int = 0;
+  static var opponentChartNotes:Int = 0;
+  static var nextFlushAt:Float = 0.0;
+  static var windowStartedAt:Float = 0.0;
+
+  /**
+   * A note sprite was constructed and dispatched for rendering.
+   */
+  public static function onNoteSpawned():Void
+  {
+    spawned++;
+  }
+
+  /**
+   * A note was skipped by the visual-pitch sampler (closer than the minimum
+   * pixel pitch to the previous spawned note on the same column).
+   */
+  public static function onSampledSkip():Void
+  {
+    sampledSkipped++;
+  }
+
+  /**
+   * A note was skipped as already past the hit window (spawn backlog).
+   */
+  public static function onPastSkip():Void
+  {
+    pastSkipped++;
+  }
+
+  /**
+   * The spawn loop deferred remaining in-window notes to the next frame.
+   */
+  public static function onBudgetBreak():Void
+  {
+    budgetBreaks++;
+  }
+
+  /**
+   * A note sprite was killed. `early` marks kills fired before the note's
+   * strum window even opened, which should never happen in normal play.
+   */
+  public static function onNoteKill(early:Bool):Void
+  {
+    kills++;
+    if (early) earlyKills++;
+  }
+
+  /**
+   * Record the note totals a strumline applied, keeping the latest count per
+   * side so the log can be compared against the chart file's own totals.
+   */
+  public static function onChartApplied(isPlayer:Bool, count:Int):Void
+  {
+    if (isPlayer)
+      playerChartNotes = count;
+    else
+      opponentChartNotes = count;
+  }
+
+  /**
+   * Append one interval line to note_diag.log if the flush interval elapsed.
+   * Called from both strumlines every frame; the timestamp guard makes every
+   * call after the first within an interval a no-op.
+   */
+  public static function maybeFlush():Void
+  {
+    final now:Float = Timer.stamp();
+    if (nextFlushAt == 0.0)
+    {
+      nextFlushAt = now + FLUSH_INTERVAL_SECONDS;
+      windowStartedAt = now;
+      return;
+    }
+    if (now < nextFlushAt) return;
+    nextFlushAt = now + FLUSH_INTERVAL_SECONDS;
+
+    final elapsedS:Float = Math.round((now - windowStartedAt) * 10) / 10;
+    final line:String = 't=+${elapsedS}s spawned=$spawned sampled=$sampledSkipped past=$pastSkipped '
+      + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes\n';
+    windowStartedAt = now;
+
+    spawned = 0;
+    sampledSkipped = 0;
+    pastSkipped = 0;
+    budgetBreaks = 0;
+    kills = 0;
+    earlyKills = 0;
+
+    #if sys
+    try
+    {
+      var target:String = haxe.io.Path.directory(Sys.executablePath()) + '/note_diag.log';
+      var handle = sys.io.File.write(target, true);
+      handle.writeString(line);
+      handle.close();
+    }
+    catch (e:Dynamic)
+    {
+      trace('NoteDiagnostics: failed to write note_diag.log: $e');
+    }
+    #end
+  }
+}

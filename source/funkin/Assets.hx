@@ -33,6 +33,21 @@ class Assets implements ConsoleClass
    */
   public static function getBytes(path:String):haxe.io.Bytes
   {
+    #if sys
+    var loose = resolveLooseOverride(path);
+    if (loose != null)
+    {
+      try
+      {
+        return sys.io.File.getBytes(loose);
+      }
+      catch (e:Dynamic)
+      {
+        trace('funkin.Assets.getBytes: failed to read "$loose": $e');
+      }
+    }
+    #end
+
     return openfl.utils.Assets.getBytes(path);
   }
 
@@ -54,6 +69,21 @@ class Assets implements ConsoleClass
    */
   public static function getText(path:String):String
   {
+    #if sys
+    var loose = resolveLooseOverride(path);
+    if (loose != null)
+    {
+      try
+      {
+        return sys.io.File.getContent(loose);
+      }
+      catch (e:Dynamic)
+      {
+        trace('funkin.Assets.getText: failed to read "$loose": $e');
+      }
+    }
+    #end
+
     return openfl.utils.Assets.getText(path);
   }
 
@@ -117,6 +147,24 @@ class Assets implements ConsoleClass
    */
   public static function getMusic(path:String):openfl.media.Sound
   {
+    var music:Null<openfl.media.Sound> = openfl.utils.Assets.getMusic(path);
+    if (music != null) return music;
+
+    #if sys
+    if (funkin.util.FileUtil.fileExists(path))
+    {
+      try
+      {
+        var fromDisk:Null<openfl.media.Sound> = openfl.media.Sound.fromFile(path);
+        if (fromDisk != null) return fromDisk;
+      }
+      catch (e:Dynamic)
+      {
+        trace('funkin.Assets.getMusic: failed to read "$path": $e');
+      }
+    }
+    #end
+
     return openfl.utils.Assets.getMusic(path);
   }
 
@@ -138,6 +186,28 @@ class Assets implements ConsoleClass
    */
   public static function getBitmapData(path:String, useCache:Bool = true):openfl.display.BitmapData
   {
+    #if sys
+    var loose = resolveLooseOverride(path);
+    if (loose != null)
+    {
+      if (useCache && cache.hasBitmapData(path)) return cache.getBitmapData(path);
+
+      try
+      {
+        var fromDisk:Null<openfl.display.BitmapData> = openfl.display.BitmapData.fromFile(loose);
+        if (fromDisk != null)
+        {
+          if (useCache) cache.setBitmapData(path, fromDisk);
+          return fromDisk;
+        }
+      }
+      catch (e:Dynamic)
+      {
+        trace('funkin.Assets.getBitmapData: failed to read "$loose": $e');
+      }
+    }
+    #end
+
     return openfl.utils.Assets.getBitmapData(path, useCache);
   }
 
@@ -162,6 +232,11 @@ class Assets implements ConsoleClass
     if (openfl.utils.Assets.exists(path, type)) return true;
 
     #if sys
+    if (path.startsWith('assets/') && funkin.util.FileUtil.fileExists(path))
+    {
+      if (type == null || looseAssetMatchesType(path, type)) return true;
+    }
+
     // Loose filesystem audio (e.g. Psych mods) lives outside the asset manifest.
     // Restricted to SOUND/MUSIC (or untyped checks) so image/text lookups can't
     // false-positive against an arbitrary file on disk.
@@ -182,7 +257,22 @@ class Assets implements ConsoleClass
    */
   public static function list(?type:openfl.utils.AssetType):Array<String>
   {
-    return openfl.utils.Assets.list(type);
+    var results = openfl.utils.Assets.list(type);
+
+    #if sys
+    var loosePaths = looseAssetsOfType(type);
+    if (loosePaths.length > 0)
+    {
+      var existing = new Map<String, Bool>();
+      for (assetPath in results) existing.set(assetPath, true);
+      for (loosePath in loosePaths)
+      {
+        if (!existing.exists(loosePath)) results.push(loosePath);
+      }
+    }
+    #end
+
+    return results;
   }
 
   /**
@@ -214,4 +304,117 @@ class Assets implements ConsoleClass
   {
     return openfl.utils.Assets.loadLibrary(name);
   }
+
+  #if sys
+  /**
+   * Resolve a loose filesystem override for an asset path.
+   * Loose files live directly in the build's `assets` folder and take priority
+   * over the packed asset manifest.
+   * @param path The asset path to resolve
+   * @return The disk path of the loose file, or null to use the manifest asset
+   */
+  static function resolveLooseOverride(path:String):Null<String>
+  {
+    if (!path.startsWith('assets/')) return null;
+    return funkin.util.FileUtil.fileExists(path) ? path : null;
+  }
+
+  /**
+   * The file extensions that count as loose assets of the given type.
+   * @param type The asset type to match, or null for every file
+   * @return The lowercase extensions (with dot), or null when the type has no extension set
+   */
+  static function looseAssetExtensions(type:Null<openfl.utils.AssetType>):Null<Array<String>>
+  {
+    if (type == null) return null;
+
+    return switch (type)
+    {
+      case IMAGE: ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp', '.svg'];
+      case TEXT: ['.txt', '.json', '.xml', '.csv', '.ini', '.cfg', '.hscript', '.md'];
+      case SOUND, MUSIC: ['.ogg', '.mp3', '.wav'];
+      case FONT: ['.ttf', '.otf'];
+      case BINARY: ['.bin', '.zip', '.dat', '.bytes'];
+      default: null;
+    }
+  }
+
+  /**
+   * Whether a path ends with one of the given extensions.
+   */
+  static function endsWithAny(path:String, extensions:Array<String>):Bool
+  {
+    var lower = path.toLowerCase();
+    for (extension in extensions)
+    {
+      if (lower.endsWith(extension)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether a loose file on disk matches the given asset type.
+   */
+  static function looseAssetMatchesType(path:String, type:openfl.utils.AssetType):Bool
+  {
+    var extensions = looseAssetExtensions(type);
+    if (extensions == null) return false;
+    return endsWithAny(path, extensions);
+  }
+
+  /**
+   * Loose asset paths scanned from disk, cached per asset type.
+   */
+  static var looseAssetListCache:Map<String, Array<String>> = new Map();
+
+  /**
+   * All loose asset paths of the given type, scanned from disk once per type.
+   */
+  static function looseAssetsOfType(type:Null<openfl.utils.AssetType>):Array<String>
+  {
+    var key = Std.string(type);
+    var cached = looseAssetListCache.get(key);
+    if (cached != null) return cached;
+
+    var allPaths = looseAssetListCache.get('all');
+    if (allPaths == null)
+    {
+      allPaths = [];
+      collectLooseAssets('assets', allPaths);
+      looseAssetListCache.set('all', allPaths);
+    }
+
+    var extensions = looseAssetExtensions(type);
+    var results:Array<String> = [];
+    for (assetPath in allPaths)
+    {
+      if (extensions == null || endsWithAny(assetPath, extensions)) results.push(assetPath);
+    }
+
+    looseAssetListCache.set(key, results);
+    return results;
+  }
+
+  /**
+   * Recursively collect every file under the given directory.
+   */
+  static function collectLooseAssets(dir:String, results:Array<String>):Void
+  {
+    if (!funkin.util.FileUtil.directoryExists(dir)) return;
+
+    for (entry in funkin.util.FileUtil.readDir(dir))
+    {
+      var full = '$dir/$entry';
+      if (full == 'assets/mods') continue;
+      if (funkin.util.FileUtil.directoryExists(full))
+      {
+        collectLooseAssets(full, results);
+      }
+      else
+      {
+        results.push(full);
+      }
+    }
+  }
+  #end
 }

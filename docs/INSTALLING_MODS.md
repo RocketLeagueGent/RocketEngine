@@ -13,13 +13,11 @@
 # Windows
 1. Start the game at least once. This will create a `mods` folder if it doesn't already exist, alongside the executable.
 2. Extract the mod you downloaded from its ZIP file, and place the mod folder into the game's `mods` folder.
-   You can also use the `assets/mods` folder next to the executable — both locations are scanned.
 3. Restart the game. The game should detect the mod and start with it.
 
 # Linux
 1. Start the game at least once. This will create a `mods` folder if it doesn't already exist, alongside the executable.
 2. Extract the mod you downloaded from its ZIP file, and place the mod folder into the game's `mods` folder.
-   You can also use the `assets/mods` folder next to the executable — both locations are scanned.
 3. Restart the game. The game should detect the mod and start with it.
 
 # MacOS

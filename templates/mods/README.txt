@@ -6,7 +6,6 @@ Drop mods here! They load automatically at game startup.
 Desktop builds:
   - One folder per mod (V-Slice mods carry a _polymod_meta.json manifest,
     Psych Engine format mods use a pack.json).
-  - Mods can also be placed in the "assets/mods" folder next to the executable.
   - This folder is created automatically if missing.
 
 Web builds:

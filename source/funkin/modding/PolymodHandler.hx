@@ -109,8 +109,6 @@ class PolymodHandler
     #if sys
     if (FileUtil.directoryExists(MOD_FOLDER)) roots.push(MOD_FOLDER);
     if (MOD_FOLDER != 'mods' && FileUtil.directoryExists('mods')) roots.push('mods');
-    // Mods can also be dropped into the build's own assets folder.
-    if (FileUtil.directoryExists('assets/mods')) roots.push('assets/mods');
     if (roots.length == 0) roots.push(MOD_FOLDER);
     #else
     roots.push(MOD_FOLDER);
@@ -120,15 +118,14 @@ class PolymodHandler
 
   /**
    * If the mods folder doesn't exist, create it.
-   * Also creates the secondary `mods` folder and the `assets/mods` folder
-   * when they are missing, so players always see where to drop mods.
+   * Also creates the secondary `mods` folder
+   * when it is missing, so players always see where to drop mods.
    */
   public static function createModRoot():Void
   {
     FileUtil.createDirIfNotExists(MOD_FOLDER);
     #if sys
     if (MOD_FOLDER != 'mods') FileUtil.createDirIfNotExists('mods');
-    FileUtil.createDirIfNotExists('assets/mods');
     #end
   }
 

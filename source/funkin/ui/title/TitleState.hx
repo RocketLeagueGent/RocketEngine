@@ -185,6 +185,8 @@ class TitleState extends MusicBeatState
     trace('Opening Attract state in ${Constants.TITLE_ATTRACT_DELAY} seconds...');
     attractTimer = new FlxTimer().start(Constants.TITLE_ATTRACT_DELAY, (_:FlxTimer) -> moveToAttract());
     #end
+
+    funkin.util.BootTimer.finish();
   }
 
   /**

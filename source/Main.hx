@@ -64,6 +64,8 @@ class Main extends Sprite
     haxe.Log.trace = funkin.util.logging.AnsiTrace.trace;
     funkin.util.logging.AnsiTrace.traceBF();
 
+    funkin.util.BootTimer.begin();
+
     // Get OpenFL to stop complaining so much.
     // You can remove this line if you want to read debug messages.
     openfl.utils._internal.Log.level = openfl.utils._internal.Log.LogLevel.INFO;
@@ -74,6 +76,7 @@ class Main extends Sprite
     #else
     // Load the user's enabled mod list (seeded with every installed mod on first run).
     funkin.modding.PolymodHandler.loadEnabledMods();
+    funkin.util.BootTimer.mark('polymod loadEnabledMods');
     bootAfterMods();
     #end
   }
@@ -82,6 +85,7 @@ class Main extends Sprite
   {
     // Also index Psych Engine format mods (folders without a Polymod manifest).
     funkin.modding.PsychModHandler.scanMods();
+    funkin.util.BootTimer.mark('psych scanMods');
 
     if (stage != null)
     {

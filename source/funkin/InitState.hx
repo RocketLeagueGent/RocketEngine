@@ -274,6 +274,7 @@ class InitState extends FlxState
 
       _coreInitialized = true;
     }
+    funkin.util.BootTimer.mark('app init (Save, FlxGame, flixel core setup)');
 
     //
     // GAME DATA PARSING
@@ -283,32 +284,48 @@ class InitState extends FlxState
     // to ensure build macros work properly.
     trace('Parsing game data...');
     SongEventRegistry.loadEventCache(); // SongEventRegistry is structured differently so it's not a BaseRegistry.
+    funkin.util.BootTimer.mark('registry: song events');
     SongRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: songs');
     LevelRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: levels');
     NoteStyleRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: note styles');
     PlayerRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: players');
     ConversationRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: conversations');
     DialogueBoxRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: dialogue boxes');
     SpeakerRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: speakers');
     FreeplayStyleRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: freeplay styles');
     AlbumRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: albums');
     StageRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: stages');
     StickerRegistry.instance.loadEntries();
+    funkin.util.BootTimer.mark('registry: stickers');
 
     // TODO: CharacterDataParser doesn't use json2object, so it's way slower than the other parsers and more prone to syntax errors.
     // Move it to use a BaseRegistry.
     CharacterDataParser.loadCharacterCache();
+    funkin.util.BootTimer.mark('registry: characters');
 
     NoteKindManager.initialize();
+    funkin.util.BootTimer.mark('note kinds');
 
     ModuleHandler.buildModuleCallbacks();
     ModuleHandler.loadModuleCache();
     ModuleHandler.callOnCreate();
+    funkin.util.BootTimer.mark('module handler');
 
     funkin.modding.psychlua.PsychLuaHandler.initialize();
     #if cpp
     ModuleHandler.registerExternalModule(new funkin.modding.psychlua.LuaEventBridge());
     #end
+    funkin.util.BootTimer.mark('psychlua init');
 
     funkin.input.Cursor.hide();
 
@@ -316,6 +333,7 @@ class InitState extends FlxState
     // This fucking breaks on HTML5 builds because the "shared" library isn't loaded yet.
     funkin.FunkinMemory.initialCache();
     #end
+    funkin.util.BootTimer.mark('initial cache warmup');
   }
 
   #if FEATURE_LOST_FOCUS_VOLUME

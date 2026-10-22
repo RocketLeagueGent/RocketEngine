@@ -2562,6 +2562,10 @@ class PlayState extends MusicBeatSubState
           {
             opponentNoteData.push(songNote);
           }
+        default:
+          if (mirrorSongData) songNote.data = GRhythmUtil.mirrorNoteDirection(noteData);
+          playerNoteData.push(songNote);
+          if (scoreable) Highscore.tallies.totalNotes++;
       }
     }
 

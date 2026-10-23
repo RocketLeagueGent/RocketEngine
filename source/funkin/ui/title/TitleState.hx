@@ -162,7 +162,7 @@ class TitleState extends MusicBeatState
 
     panaSpr = new FunkinSprite(0, FlxG.height * 0.52);
     panaSpr.loadGraphic(Paths.image('credits/pana'));
-    panaSpr.setGraphicSize(Std.int(panaSpr.width * 0.8));
+    panaSpr.setGraphicSize(Std.int(panaSpr.width * 1.5));
     panaSpr.visible = false;
     panaSpr.updateHitbox();
     panaSpr.screenCenter(X);

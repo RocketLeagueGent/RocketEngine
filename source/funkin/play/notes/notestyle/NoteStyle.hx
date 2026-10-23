@@ -143,6 +143,14 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
   function buildNoteFrames(force:Bool = false):Null<FlxAtlasFrames>
   {
+    // Purge the note frames if the cached atlas is invalid.
+    @:nullSafety(Off)
+    {
+      if (noteFrames?.parent?.isDestroyed ?? true) noteFrames = null;
+    }
+
+    if (noteFrames != null && !force) return noteFrames;
+
     var noteAssetPath = getNoteAssetPath();
     if (noteAssetPath == null)
     {
@@ -154,14 +162,6 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
     {
       FlxG.log.warn('Note texture is not cached: ${noteAssetPath}');
     }
-
-    // Purge the note frames if the cached atlas is invalid.
-    @:nullSafety(Off)
-    {
-      if (noteFrames?.parent?.isDestroyed ?? true) noteFrames = null;
-    }
-
-    if (noteFrames != null && !force) return noteFrames;
 
     noteFrames = Paths.getSparrowAtlas(noteAssetPath, getAssetLibrary(getNoteAssetPath(true)));
 

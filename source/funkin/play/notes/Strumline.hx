@@ -749,11 +749,6 @@ class Strumline extends FlxSpriteGroup
         continue;
       }
       if (note.time > renderWindowStart) break; // Note is too far ahead to render
-      if (spawnBudget <= 0 || haxe.Timer.stamp() >= spawnDeadline)
-      {
-        NoteDiagnostics.onBudgetBreak();
-        break; // Defer the rest to the next frame
-      }
 
       var column:Int = note.data % keyCount;
       if (column < 0) column += keyCount;
@@ -762,6 +757,12 @@ class Strumline extends FlxSpriteGroup
         NoteDiagnostics.onSampledSkip();
         nextNoteIndex = noteIndex + 1;
         continue;
+      }
+
+      if (spawnBudget <= 0 || haxe.Timer.stamp() >= spawnDeadline)
+      {
+        NoteDiagnostics.onBudgetBreak();
+        break; // Defer the rest to the next frame
       }
 
       spawnBudget--;

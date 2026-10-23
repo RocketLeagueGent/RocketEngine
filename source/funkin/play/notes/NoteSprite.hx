@@ -184,13 +184,22 @@ class NoteSprite extends FunkinSprite
     setupNoteGraphic(noteStyle);
   }
 
+  var appliedStyle:Null<NoteStyle> = null;
+
   /**
-   * Creates frames and animations
+   * Creates frames and animations. Recycled sprites skip the frame and
+   * animation rebuild when they already carry this style's live atlas;
+   * geometry is re-applied every time so pooled sprites land exactly.
    * @param noteStyle The `NoteStyle` instance
    */
   public function setupNoteGraphic(noteStyle:NoteStyle):Void
   {
-    noteStyle.buildNoteSprite(this);
+    if (appliedStyle != noteStyle || noteStyle.currentNoteFrames() != this.frames)
+    {
+      noteStyle.applyNoteFramesAndAnimations(this);
+      appliedStyle = noteStyle;
+    }
+    noteStyle.applyNoteGeometry(this);
 
     // `false` disables the update() function for performance.
     this.active = noteStyle.isNoteAnimated();

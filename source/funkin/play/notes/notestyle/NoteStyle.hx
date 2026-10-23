@@ -74,7 +74,18 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
   public function buildNoteSprite(target:NoteSprite):Void
   {
-    // Apply the note sprite frames.
+    applyNoteFramesAndAnimations(target);
+    applyNoteGeometry(target);
+  }
+
+  /**
+   * Apply the atlas frames and scroll animations to a note sprite.
+   * The expensive half of `buildNoteSprite`; recycled sprites skip it once
+   * they already carry this style's frames.
+   * @param target The note sprite to configure.
+   */
+  public function applyNoteFramesAndAnimations(target:NoteSprite):Void
+  {
     var atlas:Null<FlxAtlasFrames> = buildNoteFrames(false);
 
     if (atlas == null)
@@ -86,16 +97,32 @@ class NoteStyle implements IRegistryEntry<NoteStyleData>
 
     target.antialiasing = !(_data.assets?.note?.isPixel ?? false);
 
+    buildNoteAnimations(target);
+  }
+
+  /**
+   * Apply the offsets and scale to a note sprite.
+   * The cheap, idempotent half of `buildNoteSprite`; runs on every spawn so
+   * recycled sprites always land at the exact style geometry.
+   * @param target The note sprite to configure.
+   */
+  public function applyNoteGeometry(target:NoteSprite):Void
+  {
     var noteOffsets:Array<Float> = getNoteOffsets();
     target.offset.set(noteOffsets[0], noteOffsets[1]);
 
-    // Apply the animations.
-    buildNoteAnimations(target);
-
-    // Set the scale.
     var scale = getNoteScale();
     target.scale.set(scale, scale);
     target.updateHitbox();
+  }
+
+  /**
+   * The note frames this style would apply, loading them if needed.
+   * Lets recycled note sprites verify they still carry a live atlas.
+   */
+  public function currentNoteFrames():Null<FlxAtlasFrames>
+  {
+    return buildNoteFrames(false);
   }
 
   public function isNotePixel():Bool

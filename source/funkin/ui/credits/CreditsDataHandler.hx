@@ -53,7 +53,12 @@ class CreditsDataHandler
       entries: [
         {
           header: 'Founders',
-          body: [{line: 'ninjamuffin99'}, {line: 'PhantomArcade'}, {line: 'Kawai Sprite'}, {line: 'evilsk8r'},]
+          body: [
+            {line: 'ninjamuffin99', selectable: true},
+            {line: 'PhantomArcade', selectable: true},
+            {line: 'Kawai Sprite', selectable: true},
+            {line: 'evilsk8r', selectable: true}
+          ]
         }
       ]
     };

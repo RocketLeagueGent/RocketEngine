@@ -209,11 +209,13 @@ class CreditsState extends MusicBeatState
   {
     FunkinSound.playOnce(Paths.sound('scrollMenu'));
 
+    var attempts:Int = 0;
     do
     {
       curSelected = FlxMath.wrap(curSelected + change, 0, rows.length - 1);
+      attempts++;
     }
-    while (!rows[curSelected].selectable);
+    while (!rows[curSelected].selectable && attempts <= rows.length);
 
     var newColor:FlxColor = colorFromString(rows[curSelected].color);
     if (newColor != intendedColor)

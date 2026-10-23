@@ -1,6 +1,7 @@
 package funkin.ui;
 
 import flixel.FlxSprite;
+import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.group.FlxSpriteGroup;
 import flixel.math.FlxMath;
 import flixel.math.FlxPoint;
@@ -398,12 +399,34 @@ class AlphaCharacter extends FlxSprite
       || (ascii >= 248 && ascii <= 255);
   }
 
+  private static var sharedAtlases:Map<String, FlxAtlasFrames> = [];
+
+  /**
+   * Retrieve the letter-sheet atlas for `name`, building it only once.
+   * Every letter sprite shares this atlas; rebuilding it per letter
+   * re-read and re-parsed the full sheet from disk.
+   * @param name The sheet name, e.g. `alphabet`.
+   */
+  static function getSharedAtlas(name:String):FlxAtlasFrames
+  {
+    var atlas:Null<FlxAtlasFrames> = sharedAtlases.get(name);
+    if (atlas != null && (atlas.parent == null || atlas.parent.isDestroyed)) atlas = null;
+    if (atlas == null)
+    {
+      atlas = Paths.getSparrowAtlas(name);
+      sharedAtlases.set(name, atlas);
+    }
+    return atlas;
+  }
+
   private function set_image(name:String)
   {
+    var atlas:FlxAtlasFrames = getSharedAtlas(name);
+
     if (frames == null) // first setup
     {
       image = name;
-      frames = Paths.getSparrowAtlas(name);
+      frames = atlas;
       return name;
     }
 
@@ -413,7 +436,7 @@ class AlphaCharacter extends FlxSprite
       lastAnim = animation.name;
     }
     image = name;
-    frames = Paths.getSparrowAtlas(name);
+    frames = atlas;
     this.scale.x = parent.scaleX;
     this.scale.y = parent.scaleY;
     alignOffset = 0;

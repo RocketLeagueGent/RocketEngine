@@ -27,6 +27,7 @@ class NoteDiagnostics
   static var buildMicrosSum:Float = 0.0;
   static var dispatchMicrosSum:Float = 0.0;
   static var frameMsSum:Float = 0.0;
+  static var frameMsMax:Float = 0.0;
   static var frameCount:Int = 0;
   static var lastCallAt:Float = 0.0;
   static var nextFlushAt:Float = 0.0;
@@ -92,6 +93,20 @@ class NoteDiagnostics
   }
 
   /**
+   * Record both strumline note-array lengths directly from PlayState's split,
+   * bypassing the per-strumline `isPlayer` flag (which is false on the player
+   * strumline during botplay and would otherwise route the count to the
+   * opponent bucket). This keeps the logged totals unambiguous.
+   * @param playerLen Note entries routed to the player strumline.
+   * @param opponentLen Note entries routed to the opponent strumline.
+   */
+  public static function onChartSplit(playerLen:Int, opponentLen:Int):Void
+  {
+    playerChartNotes = playerLen;
+    opponentChartNotes = opponentLen;
+  }
+
+  /**
    * Append one interval line to note_diag.log if the flush interval elapsed.
    * Called from both strumlines every frame with that strumline's live cursor
    * state; the timestamp guard makes every call after the first within an
@@ -108,7 +123,9 @@ class NoteDiagnostics
     final now:Float = Timer.stamp();
     if (lastCallAt > 0.0 && now - lastCallAt > 0.0005)
     {
-      frameMsSum += (now - lastCallAt) * 1000.0;
+      final frameMs:Float = (now - lastCallAt) * 1000.0;
+      frameMsSum += frameMs;
+      if (frameMs > frameMsMax) frameMsMax = frameMs;
       frameCount++;
     }
     lastCallAt = now;
@@ -124,12 +141,13 @@ class NoteDiagnostics
 
     final elapsedS:Float = Math.round((now - windowStartedAt) * 10) / 10;
     final avgFrameMs:Float = frameCount > 0 ? Math.round(frameMsSum / frameCount * 10) / 10 : -1.0;
+    final maxFrameMs:Float = Math.round(frameMsMax * 10) / 10;
     final avgBuildUs:Float = spawned > 0 ? Math.round(buildMicrosSum / spawned) : -1.0;
     final avgDispatchUs:Float = spawned > 0 ? Math.round(dispatchMicrosSum / spawned) : -1.0;
     final line:String = 't=+${elapsedS}s spawned=$spawned sampled=$sampledSkipped past=$pastSkipped '
       + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes '
       + 'dataLen=$dataLen nextIdx=$nextIdx songPos=${Math.round(songPos)} startTs=${Math.round(startTs)} speed=$speed front=${Math.round(frontMs)} '
-      + 'frameMs=$avgFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs\n';
+      + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs\n';
     windowStartedAt = now;
 
     spawned = 0;
@@ -141,13 +159,14 @@ class NoteDiagnostics
     buildMicrosSum = 0.0;
     dispatchMicrosSum = 0.0;
     frameMsSum = 0.0;
+    frameMsMax = 0.0;
     frameCount = 0;
 
     #if sys
     try
     {
       var target:String = haxe.io.Path.directory(Sys.executablePath()) + '/note_diag.log';
-      var handle = sys.io.File.write(target, true);
+      var handle = sys.io.File.append(target, true);
       handle.writeString(line);
       handle.close();
     }

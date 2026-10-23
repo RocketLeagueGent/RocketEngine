@@ -73,6 +73,7 @@ import funkin.util.SerializerUtil;
 import funkin.util.BopThrottle;
 import funkin.util.HapticUtil;
 import funkin.util.GRhythmUtil;
+import funkin.util.NoteDiagnostics;
 import haxe.Int64;
 #if mobile
 import funkin.util.TouchUtil;
@@ -2575,6 +2576,7 @@ class PlayState extends MusicBeatSubState
     regenStamp = haxe.Timer.stamp();
     playerStrumline.applyNoteData(playerNoteData);
     opponentStrumline.applyNoteData(opponentNoteData);
+    NoteDiagnostics.onChartSplit(playerNoteData.length, opponentNoteData.length);
     trace('[PERF] regenNoteData applyNoteData player=${playerNoteData.length} opponent=${opponentNoteData.length}: ${Std.int((haxe.Timer.stamp() - regenStamp) * 1000)}ms');
   }
 

@@ -719,7 +719,9 @@ class Strumline extends FlxSpriteGroup
     if (noteData.length == 0) return;
 
     reclaimDeadSprites();
-    NoteDiagnostics.maybeFlush();
+
+    final frontMs:Float = nextNoteIndex < noteData.length ? noteData[nextNoteIndex].time - conductorInUse.songPosition : -1.0;
+    NoteDiagnostics.maybeFlush(noteData.length, nextNoteIndex, conductorInUse.songPosition, PlayState.instance?.startTimestamp ?? 0.0, scrollSpeed, frontMs);
 
     // Ensure note data gets reset if the song happens to loop.
     // NOTE: I had to remove this line because it was causing notes visible during the countdown to be placed multiple times.
@@ -733,11 +735,7 @@ class Strumline extends FlxSpriteGroup
     var spawnBudget:Int = MAX_NOTES_SPAWNED_PER_FRAME;
     var spawnDeadline:Float = haxe.Timer.stamp() + MAX_SPAWN_TIME_SECONDS;
 
-    var sampleGapMs:Float = 0.0;
-    if (scrollSpeed > 1)
-    {
-      sampleGapMs = MIN_VISUAL_PITCH_PX / (Constants.PIXELS_PER_MS * scrollSpeed);
-    }
+    var sampleGapMs:Float = MIN_VISUAL_PITCH_PX / (Constants.PIXELS_PER_MS * Math.max(scrollSpeed, 0.01));
 
     for (noteIndex in nextNoteIndex...noteData.length)
     {
@@ -770,6 +768,7 @@ class Strumline extends FlxSpriteGroup
 
       // trace("Strumline: Rendering note at index " + noteIndex + " with strum time " + note.time);
 
+      var buildStart:Float = haxe.Timer.stamp();
       var noteSprite:NoteSprite = buildNoteSprite(note);
 
       if (note.length > 0)
@@ -778,9 +777,11 @@ class Strumline extends FlxSpriteGroup
       }
 
       nextNoteIndex = noteIndex + 1; // Increment the nextNoteIndex rather than splicing the array, because splicing is slow.
-      NoteDiagnostics.onNoteSpawned();
+      var buildMicros:Float = (haxe.Timer.stamp() - buildStart) * 1000000.0;
 
+      var dispatchStart:Float = haxe.Timer.stamp();
       onNoteIncoming.dispatch(noteSprite);
+      NoteDiagnostics.onNoteSpawned(buildMicros, (haxe.Timer.stamp() - dispatchStart) * 1000000.0);
 
       if (sampleGapMs > 0) lastSpawnedNoteTimes[column] = note.time;
     }

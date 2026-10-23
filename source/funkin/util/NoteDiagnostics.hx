@@ -6,9 +6,11 @@ import haxe.Timer;
  * Running gameplay counters for the note spawn/kill pipeline, flushed to
  * note_diag.log next to the executable every few seconds during gameplay.
  * Each flush reports which path consumed notes (sampling, past-skip, budget
- * deferral) plus every kill that happened before the note's strum window,
- * so a single playtest shows exactly where notes are being lost without a
- * console attached. All counters are O(1) and unconditional.
+ * deferral), how long a spawn actually took (build vs incoming dispatch),
+ * the live strumline cursor and song clock, plus every kill fired before the
+ * note's strum window, so a single playtest shows exactly where notes are
+ * being lost without a console attached. All counters are O(1) and
+ * unconditional.
  */
 class NoteDiagnostics
 {
@@ -22,15 +24,24 @@ class NoteDiagnostics
   static var earlyKills:Int = 0;
   static var playerChartNotes:Int = 0;
   static var opponentChartNotes:Int = 0;
+  static var buildMicrosSum:Float = 0.0;
+  static var dispatchMicrosSum:Float = 0.0;
+  static var frameMsSum:Float = 0.0;
+  static var frameCount:Int = 0;
+  static var lastCallAt:Float = 0.0;
   static var nextFlushAt:Float = 0.0;
   static var windowStartedAt:Float = 0.0;
 
   /**
-   * A note sprite was constructed and dispatched for rendering.
+   * A note sprite was constructed, configured, and dispatched for rendering.
+   * @param buildMicros Wall time spent building the sprite(s), in microseconds.
+   * @param dispatchMicros Wall time spent dispatching the incoming event, in microseconds.
    */
-  public static function onNoteSpawned():Void
+  public static function onNoteSpawned(buildMicros:Float, dispatchMicros:Float):Void
   {
     spawned++;
+    buildMicrosSum += buildMicros;
+    dispatchMicrosSum += dispatchMicros;
   }
 
   /**
@@ -82,12 +93,26 @@ class NoteDiagnostics
 
   /**
    * Append one interval line to note_diag.log if the flush interval elapsed.
-   * Called from both strumlines every frame; the timestamp guard makes every
-   * call after the first within an interval a no-op.
+   * Called from both strumlines every frame with that strumline's live cursor
+   * state; the timestamp guard makes every call after the first within an
+   * interval a no-op.
+   * @param dataLen Note data entries currently applied to the calling strumline.
+   * @param nextIdx Cursor into that note data (entries below are consumed).
+   * @param songPos Conductor song position in milliseconds.
+   * @param startTs PlayState start timestamp in milliseconds.
+   * @param speed Scroll speed the strumline renders with.
+   * @param frontMs Song-time distance to the next unconsumed note, or -1 when none.
    */
-  public static function maybeFlush():Void
+  public static function maybeFlush(dataLen:Int, nextIdx:Int, songPos:Float, startTs:Float, speed:Float, frontMs:Float):Void
   {
     final now:Float = Timer.stamp();
+    if (lastCallAt > 0.0 && now - lastCallAt > 0.0005)
+    {
+      frameMsSum += (now - lastCallAt) * 1000.0;
+      frameCount++;
+    }
+    lastCallAt = now;
+
     if (nextFlushAt == 0.0)
     {
       nextFlushAt = now + FLUSH_INTERVAL_SECONDS;
@@ -98,8 +123,13 @@ class NoteDiagnostics
     nextFlushAt = now + FLUSH_INTERVAL_SECONDS;
 
     final elapsedS:Float = Math.round((now - windowStartedAt) * 10) / 10;
+    final avgFrameMs:Float = frameCount > 0 ? Math.round(frameMsSum / frameCount * 10) / 10 : -1.0;
+    final avgBuildUs:Float = spawned > 0 ? Math.round(buildMicrosSum / spawned) : -1.0;
+    final avgDispatchUs:Float = spawned > 0 ? Math.round(dispatchMicrosSum / spawned) : -1.0;
     final line:String = 't=+${elapsedS}s spawned=$spawned sampled=$sampledSkipped past=$pastSkipped '
-      + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes\n';
+      + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes '
+      + 'dataLen=$dataLen nextIdx=$nextIdx songPos=${Math.round(songPos)} startTs=${Math.round(startTs)} speed=$speed front=${Math.round(frontMs)} '
+      + 'frameMs=$avgFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs\n';
     windowStartedAt = now;
 
     spawned = 0;
@@ -108,6 +138,10 @@ class NoteDiagnostics
     budgetBreaks = 0;
     kills = 0;
     earlyKills = 0;
+    buildMicrosSum = 0.0;
+    dispatchMicrosSum = 0.0;
+    frameMsSum = 0.0;
+    frameCount = 0;
 
     #if sys
     try

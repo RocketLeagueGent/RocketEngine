@@ -1439,6 +1439,8 @@ class PlayState extends MusicBeatSubState
   {
     if (!mayPauseGame || justUnpaused || isGamePaused || isPlayerDying || isSongEnd) return;
 
+    NoteDiagnostics.onPause();
+
     switch (mode)
     {
       case Conversation:
@@ -1827,6 +1829,8 @@ class PlayState extends MusicBeatSubState
      */
   override public function onFocus():Void
   {
+    NoteDiagnostics.setFocused(true);
+
     if (VideoCutscene.isPlaying() #if !mobile && Preferences.autoPause #end && isGamePaused) VideoCutscene.pauseVideo();
     #if html5
     else if (Preferences.autoPause) VideoCutscene.resumeVideo();
@@ -1840,6 +1844,8 @@ class PlayState extends MusicBeatSubState
      */
   override public function onFocusLost():Void
   {
+    NoteDiagnostics.setFocused(false);
+
     #if html5
     if (Preferences.autoPause) VideoCutscene.pauseVideo();
     #end

@@ -131,6 +131,14 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
         log('Registered Psych Engine song: ${psychSong.id}');
       }
     }
+
+    #if cpp
+    /**
+     * Registering charts parses tens of megabytes of JSON; collecting that
+     * garbage here, before gameplay starts, keeps in-game collections cheap.
+     */
+    funkin.util.MemoryUtil.compact();
+    #end
   }
 
   /**

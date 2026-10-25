@@ -37,6 +37,29 @@ class NoteDiagnostics
   static var drawMicrosMax:Float = 0.0;
   static var updateStartedAt:Float = 0.0;
   static var drawStartedAt:Float = 0.0;
+  static var gapMicrosMax:Float = 0.0;
+  static var lastFrameEndAt:Float = 0.0;
+  static var focused:Bool = true;
+  static var pauseOccurred:Bool = false;
+
+  /**
+   * Track whether the game window currently has focus, so a freeze can be
+   * distinguished from flixel's focus-loss throttling and auto-pause.
+   */
+  public static function setFocused(value:Bool):Void
+  {
+    focused = value;
+  }
+
+  /**
+   * Flag that the game paused during this window. A pause can stop the
+   * update loop (and with it the flush), so a huge gap that follows is
+   * attributable to the pause rather than the engine.
+   */
+  public static function onPause():Void
+  {
+    pauseOccurred = true;
+  }
 
   /**
    * A judgement or combo popup sprite was created.
@@ -47,11 +70,19 @@ class NoteDiagnostics
   }
 
   /**
-   * Mark the start of this frame's PlayState update span.
+   * Mark the start of this frame's PlayState update span. The time since the
+   * previous frame's render ended is the engine gap between frames, measured
+   * directly so a freeze can be attributed to update, draw, or the gap.
    */
   public static function markUpdateBegin():Void
   {
-    updateStartedAt = Timer.stamp();
+    final now:Float = Timer.stamp();
+    if (lastFrameEndAt > 0.0)
+    {
+      final gapMicros:Float = (now - lastFrameEndAt) * 1000000.0;
+      if (gapMicros > gapMicrosMax) gapMicrosMax = gapMicros;
+    }
+    updateStartedAt = now;
   }
 
   /**
@@ -75,12 +106,15 @@ class NoteDiagnostics
 
   /**
    * Record this frame's render span; the slowest span in the window is
-   * reported alongside the slowest update span.
+   * reported alongside the slowest update span. Also stamps the frame end
+   * so the next update can measure the gap between frames.
    */
   public static function markDrawEnd():Void
   {
-    final micros:Float = (Timer.stamp() - drawStartedAt) * 1000000.0;
+    final now:Float = Timer.stamp();
+    final micros:Float = (now - drawStartedAt) * 1000000.0;
     if (micros > drawMicrosMax) drawMicrosMax = micros;
+    lastFrameEndAt = now;
   }
 
   /**
@@ -203,7 +237,8 @@ class NoteDiagnostics
       + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes '
       + 'dataLen=$dataLen nextIdx=$nextIdx songPos=${Math.round(songPos)} startTs=${Math.round(startTs)} speed=$speed front=${Math.round(frontMs)} '
       + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs popups=$popupsCreated '
-      + 'slowUpd=${Math.round(updateMicrosMax / 1000)} slowDraw=${Math.round(drawMicrosMax / 1000)} memMB=$heapMB\n';
+      + 'slowUpd=${Math.round(updateMicrosMax / 1000)} slowDraw=${Math.round(drawMicrosMax / 1000)} memMB=$heapMB '
+      + 'slowGap=${Math.round(gapMicrosMax / 1000)} focus=${focused ? 1 : 0} pauseOcc=${pauseOccurred ? 1 : 0}\n';
     windowStartedAt = now;
 
     spawned = 0;
@@ -220,6 +255,8 @@ class NoteDiagnostics
     popupsCreated = 0;
     updateMicrosMax = 0.0;
     drawMicrosMax = 0.0;
+    gapMicrosMax = 0.0;
+    pauseOccurred = false;
 
     #if sys
     try

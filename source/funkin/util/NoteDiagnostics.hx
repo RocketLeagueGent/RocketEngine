@@ -26,10 +26,6 @@ class NoteDiagnostics
   static var opponentChartNotes:Int = 0;
   static var buildMicrosSum:Float = 0.0;
   static var dispatchMicrosSum:Float = 0.0;
-  static var constructMicrosSum:Float = 0.0;
-  static var setupMicrosSum:Float = 0.0;
-  static var postMicrosSum:Float = 0.0;
-  static var holdMicrosSum:Float = 0.0;
   static var frameMsSum:Float = 0.0;
   static var frameMsMax:Float = 0.0;
   static var frameCount:Int = 0;
@@ -47,31 +43,6 @@ class NoteDiagnostics
     spawned++;
     buildMicrosSum += buildMicros;
     dispatchMicrosSum += dispatchMicros;
-  }
-
-  /**
-   * Sub-phase wall time for one note sprite build, split into pooled-sprite
-   * construction, style/graphic setup, and final color/position configuration.
-   * Lets a log line attribute the spawn cost without a profiler attached.
-   * @param constructMicros Time to pop or allocate the note sprite.
-   * @param setupMicros Time to resolve the note kind/style and apply frames and geometry.
-   * @param postMicros Time to apply color, scale, and screen position.
-   */
-  public static function onNoteBuildPhases(constructMicros:Float, setupMicros:Float, postMicros:Float):Void
-  {
-    constructMicrosSum += constructMicros;
-    setupMicrosSum += setupMicros;
-    postMicrosSum += postMicros;
-  }
-
-  /**
-   * Sub-phase wall time for the sustain trail built alongside one note.
-   * Near zero for notes without holds.
-   * @param holdMicros Time to construct the hold note sprite.
-   */
-  public static function onHoldBuilt(holdMicros:Float):Void
-  {
-    holdMicrosSum += holdMicros;
   }
 
   /**
@@ -173,15 +144,10 @@ class NoteDiagnostics
     final maxFrameMs:Float = Math.round(frameMsMax * 10) / 10;
     final avgBuildUs:Float = spawned > 0 ? Math.round(buildMicrosSum / spawned) : -1.0;
     final avgDispatchUs:Float = spawned > 0 ? Math.round(dispatchMicrosSum / spawned) : -1.0;
-    final avgConstructUs:Float = spawned > 0 ? Math.round(constructMicrosSum / spawned) : -1.0;
-    final avgSetupUs:Float = spawned > 0 ? Math.round(setupMicrosSum / spawned) : -1.0;
-    final avgPostUs:Float = spawned > 0 ? Math.round(postMicrosSum / spawned) : -1.0;
-    final avgHoldUs:Float = spawned > 0 ? Math.round(holdMicrosSum / spawned) : -1.0;
     final line:String = 't=+${elapsedS}s spawned=$spawned sampled=$sampledSkipped past=$pastSkipped '
       + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes '
       + 'dataLen=$dataLen nextIdx=$nextIdx songPos=${Math.round(songPos)} startTs=${Math.round(startTs)} speed=$speed front=${Math.round(frontMs)} '
-      + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs '
-      + 'constructUs=$avgConstructUs setupUs=$avgSetupUs posUs=$avgPostUs holdUs=$avgHoldUs\n';
+      + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs\n';
     windowStartedAt = now;
 
     spawned = 0;
@@ -192,10 +158,6 @@ class NoteDiagnostics
     earlyKills = 0;
     buildMicrosSum = 0.0;
     dispatchMicrosSum = 0.0;
-    constructMicrosSum = 0.0;
-    setupMicrosSum = 0.0;
-    postMicrosSum = 0.0;
-    holdMicrosSum = 0.0;
     frameMsSum = 0.0;
     frameMsMax = 0.0;
     frameCount = 0;

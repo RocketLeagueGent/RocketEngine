@@ -32,6 +32,15 @@ class NoteDiagnostics
   static var lastCallAt:Float = 0.0;
   static var nextFlushAt:Float = 0.0;
   static var windowStartedAt:Float = 0.0;
+  static var popupsCreated:Int = 0;
+
+  /**
+   * A judgement or combo popup sprite was created.
+   */
+  public static function onPopupCreated():Void
+  {
+    popupsCreated++;
+  }
 
   /**
    * A note sprite was constructed, configured, and dispatched for rendering.
@@ -147,7 +156,7 @@ class NoteDiagnostics
     final line:String = 't=+${elapsedS}s spawned=$spawned sampled=$sampledSkipped past=$pastSkipped '
       + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes '
       + 'dataLen=$dataLen nextIdx=$nextIdx songPos=${Math.round(songPos)} startTs=${Math.round(startTs)} speed=$speed front=${Math.round(frontMs)} '
-      + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs\n';
+      + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs popups=$popupsCreated\n';
     windowStartedAt = now;
 
     spawned = 0;
@@ -161,6 +170,7 @@ class NoteDiagnostics
     frameMsSum = 0.0;
     frameMsMax = 0.0;
     frameCount = 0;
+    popupsCreated = 0;
 
     #if sys
     try

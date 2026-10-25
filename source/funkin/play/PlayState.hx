@@ -3493,7 +3493,7 @@ class PlayState extends MusicBeatSubState
     {
       var brokenCombo:Int = Highscore.tallies.combo;
       // Break the combo, but don't increment tallies.misses.
-      if (Highscore.tallies.combo >= 10) comboPopUps.displayCombo(0);
+      if (Highscore.tallies.combo >= 10 && comboPopUps.beginPopupSequence()) comboPopUps.displayCombo(0);
       Highscore.tallies.combo = 0;
       playGirlfriendCry(brokenCombo);
     }
@@ -3542,8 +3542,11 @@ class PlayState extends MusicBeatSubState
     }
     if (combo == null) combo = Highscore.tallies.combo;
 
-    comboPopUps.displayRating(daRating);
-    if (combo >= 10) comboPopUps.displayCombo(combo);
+    if (comboPopUps.beginPopupSequence())
+    {
+      comboPopUps.displayRating(daRating);
+      if (combo >= 10) comboPopUps.displayCombo(combo);
+    }
 
     if (vocals != null) vocals.playerVolume = playerVocalsVolume;
   }

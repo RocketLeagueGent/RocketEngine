@@ -4,6 +4,7 @@ import flixel.group.FlxGroup.FlxTypedGroup;
 import flixel.tweens.FlxTween;
 import funkin.graphics.FunkinSprite;
 import funkin.util.EaseUtil;
+import funkin.util.NoteDiagnostics;
 import funkin.play.notes.notestyle.NoteStyle;
 
 @:nullSafety
@@ -21,6 +22,26 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
    */
   var offsets:Array<Int> = [0, 0];
 
+  /**
+   * Minimum song time between popup sequences, in milliseconds. All popups
+   * land on the same screen position, so near-simultaneous duplicates are
+   * visually indistinguishable, while spam charts would otherwise build
+   * thousands of live sprites and tweens per second.
+   */
+  static final POPUP_INTERVAL_MS:Float = 60;
+
+  /**
+   * Hard cap on live popup sprites. Insurance for spam charts and for scripts
+   * that call the display methods directly; once reached, new popups are
+   * skipped until retiring tweens free room.
+   */
+  static final MAX_ALIVE_POPUPS:Int = 64;
+
+  /**
+   * Song position of the last popup sequence shown, in milliseconds.
+   */
+  var lastPopupAt:Float = Math.NEGATIVE_INFINITY;
+
   override public function new(noteStyle:NoteStyle)
   {
     super();
@@ -28,9 +49,25 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
     this.noteStyle = noteStyle;
   }
 
+  /**
+   * Gate for one hit's rating/combo popup sequence. Returns true at most once
+   * per `POPUP_INTERVAL_MS` of song time; rewinding the song reopens the gate.
+   * Call once per hit, then invoke the display methods freely.
+   * @return Whether this hit should display its popups.
+   */
+  public function beginPopupSequence():Bool
+  {
+    final now:Float = Conductor.instance.songPosition;
+    final elapsed:Float = now - lastPopupAt;
+    if (elapsed >= 0 && elapsed < POPUP_INTERVAL_MS) return false;
+    lastPopupAt = now;
+    return true;
+  }
+
   public function displayRating(daRating:Null<String>)
   {
     if (daRating == null) daRating = "good";
+    if (this.length >= MAX_ALIVE_POPUPS) return;
 
     var rating:Null<FunkinSprite> = noteStyle.buildJudgementSprite(daRating);
     if (rating == null) return;
@@ -55,6 +92,7 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
     rating.graphic.destroyOnNoUse = false;
 
     add(rating);
+    NoteDiagnostics.onPopupCreated();
 
     var fadeEase = noteStyle.isJudgementSpritePixel(daRating) ? EaseUtil.stepped(2) : null;
 
@@ -71,6 +109,8 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
 
   public function displayCombo(combo:Int = 0):Void
   {
+    if (this.length >= MAX_ALIVE_POPUPS) return;
+
     var seperatedScore:Array<Int> = [];
     var tempCombo:Int = combo;
 
@@ -106,6 +146,7 @@ class PopUpStuff extends FlxTypedGroup<FunkinSprite>
       numScore.graphic.destroyOnNoUse = false;
 
       add(numScore);
+      NoteDiagnostics.onPopupCreated();
 
       var fadeEase = noteStyle.isComboNumSpritePixel(digit) ? EaseUtil.stepped(2) : null;
 

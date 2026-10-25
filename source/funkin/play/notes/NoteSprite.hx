@@ -187,6 +187,26 @@ class NoteSprite extends FunkinSprite
   var appliedStyle:Null<NoteStyle> = null;
 
   /**
+   * Set by the strumline each frame when the note's graphic sits fully
+   * outside the visible playfield (with one screen of margin), so draw()
+   * skips the per-camera bounds math for the majority of live notes that
+   * are still traveling in from offscreen. Reset on revive and recomputed
+   * every frame before rendering, so it can never go stale.
+   */
+  public var offscreenCulled:Bool = false;
+
+  /**
+   * Skips the sprite draw entirely while the note is offscreen-culled.
+   * The field is maintained by the strumline; flixel's own per-camera
+   * bounds check still runs for everything that reaches here.
+   */
+  override public function draw():Void
+  {
+    if (offscreenCulled) return;
+    super.draw();
+  }
+
+  /**
    * Creates frames and animations. Recycled sprites skip the frame and
    * animation rebuild when they already carry this style's live atlas;
    * geometry is re-applied every time so pooled sprites land exactly.
@@ -268,6 +288,7 @@ class NoteSprite extends FunkinSprite
     this.visible = true;
     this.alpha = 1.0;
     this.active = false;
+    this.offscreenCulled = false;
     this.tooEarly = false;
     this.hasBeenHit = false;
     this.mayHit = false;

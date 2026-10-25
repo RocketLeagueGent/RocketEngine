@@ -33,6 +33,10 @@ class NoteDiagnostics
   static var nextFlushAt:Float = 0.0;
   static var windowStartedAt:Float = 0.0;
   static var popupsCreated:Int = 0;
+  static var updateMicrosMax:Float = 0.0;
+  static var drawMicrosMax:Float = 0.0;
+  static var updateStartedAt:Float = 0.0;
+  static var drawStartedAt:Float = 0.0;
 
   /**
    * A judgement or combo popup sprite was created.
@@ -40,6 +44,43 @@ class NoteDiagnostics
   public static function onPopupCreated():Void
   {
     popupsCreated++;
+  }
+
+  /**
+   * Mark the start of this frame's PlayState update span.
+   */
+  public static function markUpdateBegin():Void
+  {
+    updateStartedAt = Timer.stamp();
+  }
+
+  /**
+   * Record this frame's PlayState update span; the slowest span in the
+   * window is reported so a multi-second freeze can be attributed to
+   * game logic rather than rendering or the gap between frames.
+   */
+  public static function markUpdateEnd():Void
+  {
+    final micros:Float = (Timer.stamp() - updateStartedAt) * 1000000.0;
+    if (micros > updateMicrosMax) updateMicrosMax = micros;
+  }
+
+  /**
+   * Mark the start of this frame's render span.
+   */
+  public static function markDrawBegin():Void
+  {
+    drawStartedAt = Timer.stamp();
+  }
+
+  /**
+   * Record this frame's render span; the slowest span in the window is
+   * reported alongside the slowest update span.
+   */
+  public static function markDrawEnd():Void
+  {
+    final micros:Float = (Timer.stamp() - drawStartedAt) * 1000000.0;
+    if (micros > drawMicrosMax) drawMicrosMax = micros;
   }
 
   /**
@@ -153,10 +194,16 @@ class NoteDiagnostics
     final maxFrameMs:Float = Math.round(frameMsMax * 10) / 10;
     final avgBuildUs:Float = spawned > 0 ? Math.round(buildMicrosSum / spawned) : -1.0;
     final avgDispatchUs:Float = spawned > 0 ? Math.round(dispatchMicrosSum / spawned) : -1.0;
+    #if cpp
+    final heapMB:Int = Math.round(cpp.vm.Gc.memInfo(cpp.vm.Gc.MEM_INFO_USAGE) / 1048576.0);
+    #else
+    final heapMB:Int = -1;
+    #end
     final line:String = 't=+${elapsedS}s spawned=$spawned sampled=$sampledSkipped past=$pastSkipped '
       + 'budgetBreaks=$budgetBreaks kills=$kills earlyKills=$earlyKills chart=player:$playerChartNotes/opp:$opponentChartNotes '
       + 'dataLen=$dataLen nextIdx=$nextIdx songPos=${Math.round(songPos)} startTs=${Math.round(startTs)} speed=$speed front=${Math.round(frontMs)} '
-      + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs popups=$popupsCreated\n';
+      + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs popups=$popupsCreated '
+      + 'slowUpd=${Math.round(updateMicrosMax / 1000)} slowDraw=${Math.round(drawMicrosMax / 1000)} memMB=$heapMB\n';
     windowStartedAt = now;
 
     spawned = 0;
@@ -171,6 +218,8 @@ class NoteDiagnostics
     frameMsMax = 0.0;
     frameCount = 0;
     popupsCreated = 0;
+    updateMicrosMax = 0.0;
+    drawMicrosMax = 0.0;
 
     #if sys
     try

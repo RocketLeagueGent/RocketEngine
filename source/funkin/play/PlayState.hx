@@ -1094,6 +1094,8 @@ class PlayState extends MusicBeatSubState
 
   override public function update(elapsed:Float):Void
   {
+    NoteDiagnostics.markUpdateBegin();
+
     if (criticalFailure) return;
 
     poolTraceTimer -= elapsed;
@@ -1412,6 +1414,20 @@ class PlayState extends MusicBeatSubState
     #if !mobile
     if (Preferences.autoPause && !funkin.InitState.forceNoAutoPause) FlxG.autoPause = !mayPauseGame;
     #end
+
+    NoteDiagnostics.markUpdateEnd();
+  }
+
+  /**
+   * Timing hook for note diagnostics: brackets the render span so a
+   * multi-second freeze can be attributed to update, draw, or the gap
+   * between frames.
+   */
+  override public function draw():Void
+  {
+    NoteDiagnostics.markDrawBegin();
+    super.draw();
+    NoteDiagnostics.markDrawEnd();
   }
 
   /**

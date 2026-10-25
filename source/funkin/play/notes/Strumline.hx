@@ -810,6 +810,7 @@ class Strumline extends FlxSpriteGroup
 
       // If the note is miss
       var isOffscreen:Bool = isDownscroll ? note.y > FlxG.height : note.y < -note.height;
+      note.offscreenCulled = isDownscroll ? note.y > FlxG.height * 2 : note.y + note.height < -FlxG.height;
       if ((note.handledMiss || note.hasBeenHit) && isOffscreen)
       {
         killNote(note);

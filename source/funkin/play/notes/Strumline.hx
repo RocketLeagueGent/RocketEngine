@@ -772,10 +772,12 @@ class Strumline extends FlxSpriteGroup
       var buildStart:Float = haxe.Timer.stamp();
       var noteSprite:NoteSprite = buildNoteSprite(note);
 
+      var holdStart:Float = haxe.Timer.stamp();
       if (note.length > 0)
       {
         noteSprite.holdNoteSprite = buildHoldNoteSprite(note);
       }
+      NoteDiagnostics.onHoldBuilt((haxe.Timer.stamp() - holdStart) * 1000000.0);
 
       nextNoteIndex = noteIndex + 1; // Increment the nextNoteIndex rather than splicing the array, because splicing is slow.
       var buildMicros:Float = (haxe.Timer.stamp() - buildStart) * 1000000.0;
@@ -1373,28 +1375,34 @@ class Strumline extends FlxSpriteGroup
    */
   public function buildNoteSprite(note:SongNoteData):NoteSprite
   {
+    var constructStart:Float = haxe.Timer.stamp();
     var noteSprite:NoteSprite = constructNoteSprite();
+    var constructMicros:Float = (haxe.Timer.stamp() - constructStart) * 1000000.0;
 
     if (noteSprite != null)
     {
+      var setupStart:Float = haxe.Timer.stamp();
       var noteKind:NoteKind = NoteKindManager.getNoteKind(note.kind);
       var noteKindStyle:NoteStyle = NoteKindManager.getNoteStyle(note.kind, this.noteStyle.id);
       if (noteKindStyle == null) noteKindStyle = NoteKindManager.getNoteStyle(note.kind, null);
       if (noteKindStyle == null) noteKindStyle = this.noteStyle;
 
       noteSprite.setupNoteGraphic(noteKindStyle);
+      var setupMicros:Float = (haxe.Timer.stamp() - setupStart) * 1000000.0;
 
-      var trueScale = new FlxPoint(strumlineScale.x, strumlineScale.y);
+      var postStart:Float = haxe.Timer.stamp();
+      var trueScaleX:Float = strumlineScale.x;
+      var trueScaleY:Float = strumlineScale.y;
       #if mobile
       if (inArrowControlSchemeMode)
       {
         final amplification:Float = (FlxG.width / FlxG.height) / (FlxG.initialWidth / FlxG.initialHeight);
-        trueScale.set(strumlineScale.x - ((FlxG.height / FlxG.width) * 0.2) * amplification,
-          strumlineScale.y - ((FlxG.height / FlxG.width) * 0.2) * amplification);
+        trueScaleX = strumlineScale.x - ((FlxG.height / FlxG.width) * 0.2) * amplification;
+        trueScaleY = strumlineScale.y - ((FlxG.height / FlxG.width) * 0.2) * amplification;
       }
       #end
 
-      noteSprite.scale.scale(trueScale.x, trueScale.y);
+      noteSprite.scale.scale(trueScaleX, trueScaleY);
       noteSprite.updateHitbox();
 
       noteSprite.direction = note.getDirection();
@@ -1411,6 +1419,13 @@ class Strumline extends FlxSpriteGroup
       noteSprite.graphic.destroyOnNoUse = false;
 
       if (noteKind != null) noteSprite.scoreable = noteKind.scoreable;
+      var postMicros:Float = (haxe.Timer.stamp() - postStart) * 1000000.0;
+
+      NoteDiagnostics.onNoteBuildPhases(constructMicros, setupMicros, postMicros);
+    }
+    else
+    {
+      NoteDiagnostics.onNoteBuildPhases(constructMicros, 0, 0);
     }
 
     return noteSprite;

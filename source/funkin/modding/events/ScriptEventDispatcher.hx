@@ -10,6 +10,31 @@ import funkin.modding.module.Module;
 @:nullSafety
 class ScriptEventDispatcher
 {
+  static final UNSUPPORTED_STATE_STAGE:Array<ScriptEventType> = [ScriptEventType.ADDED];
+
+  static final UNSUPPORTED_DIALOGUE:Array<ScriptEventType> = [ScriptEventType.DIALOGUE_START, ScriptEventType.DIALOGUE_LINE,
+    ScriptEventType.DIALOGUE_COMPLETE_LINE, ScriptEventType.DIALOGUE_SKIP, ScriptEventType.DIALOGUE_END];
+
+  static final UNSUPPORTED_NOTE:Array<ScriptEventType> = [ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS,
+    ScriptEventType.NOTE_HOLD_DROP];
+
+  static final UNSUPPORTED_BPM_SYNC:Array<ScriptEventType> = [ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT];
+
+  static final UNSUPPORTED_PLAY_STATE:Array<ScriptEventType> = [ScriptEventType.NOTE_GHOST_MISS, ScriptEventType.SONG_START,
+    ScriptEventType.SONG_END, ScriptEventType.SONG_RETRY, ScriptEventType.GAME_OVER, ScriptEventType.PAUSE, ScriptEventType.RESUME,
+    ScriptEventType.SONG_EVENT, ScriptEventType.COUNTDOWN_START, ScriptEventType.COUNTDOWN_STEP, ScriptEventType.COUNTDOWN_END,
+    ScriptEventType.SONG_LOADED];
+
+  static final UNSUPPORTED_STATE_CHANGE:Array<ScriptEventType> = [ScriptEventType.STATE_CHANGE_BEGIN, ScriptEventType.STATE_CHANGE_END,
+    ScriptEventType.SUBSTATE_OPEN_BEGIN, ScriptEventType.SUBSTATE_OPEN_END, ScriptEventType.SUBSTATE_CLOSE_BEGIN,
+    ScriptEventType.SUBSTATE_CLOSE_END, ScriptEventType.FOCUS_LOST, ScriptEventType.FOCUS_GAINED];
+
+  static final UNSUPPORTED_FREEPLAY:Array<ScriptEventType> = [ScriptEventType.CAPSULE_SELECTED, ScriptEventType.DIFFICULTY_SWITCH,
+    ScriptEventType.SONG_SELECTED, ScriptEventType.FREEPLAY_INTRO, ScriptEventType.FREEPLAY_OUTRO, ScriptEventType.FREEPLAY_CLOSE];
+
+  static final UNSUPPORTED_CHARACTER_SELECT:Array<ScriptEventType> = [ScriptEventType.CHARACTER_SELECTED, ScriptEventType.CHARACTER_DESELECTED,
+    ScriptEventType.CHARACTER_CONFIRMED];
+
   /**
    * Invoke the given event hook on the given scripted class.
    * @param target The target class to call script hooks on.
@@ -63,7 +88,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([ScriptEventType.ADDED].contains(event.type)) return;
+      if (UNSUPPORTED_STATE_STAGE.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IDialogueScriptedClass))
@@ -92,13 +117,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([
-        ScriptEventType.DIALOGUE_START,
-        ScriptEventType.DIALOGUE_LINE,
-        ScriptEventType.DIALOGUE_COMPLETE_LINE,
-        ScriptEventType.DIALOGUE_SKIP,
-        ScriptEventType.DIALOGUE_END
-      ].contains(event.type)) return;
+      if (UNSUPPORTED_DIALOGUE.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, INoteScriptedClass))
@@ -124,7 +143,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS, ScriptEventType.NOTE_HOLD_DROP].contains(event.type)) return;
+      if (UNSUPPORTED_NOTE.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IBPMSyncedScriptedClass))
@@ -144,7 +163,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT].contains(event.type)) return;
+      if (UNSUPPORTED_BPM_SYNC.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IPlayStateScriptedClass))
@@ -194,20 +213,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([
-        ScriptEventType.NOTE_GHOST_MISS,
-        ScriptEventType.SONG_START,
-        ScriptEventType.SONG_END,
-        ScriptEventType.SONG_RETRY,
-        ScriptEventType.GAME_OVER,
-        ScriptEventType.PAUSE,
-        ScriptEventType.RESUME,
-        ScriptEventType.SONG_EVENT,
-        ScriptEventType.COUNTDOWN_START,
-        ScriptEventType.COUNTDOWN_STEP,
-        ScriptEventType.COUNTDOWN_END,
-        ScriptEventType.SONG_LOADED
-      ].contains(event.type)) return;
+      if (UNSUPPORTED_PLAY_STATE.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IStateChangingScriptedClass))
@@ -245,16 +251,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([
-        ScriptEventType.STATE_CHANGE_BEGIN,
-        ScriptEventType.STATE_CHANGE_END,
-        ScriptEventType.SUBSTATE_OPEN_BEGIN,
-        ScriptEventType.SUBSTATE_OPEN_END,
-        ScriptEventType.SUBSTATE_CLOSE_BEGIN,
-        ScriptEventType.SUBSTATE_CLOSE_END,
-        ScriptEventType.FOCUS_LOST,
-        ScriptEventType.FOCUS_GAINED
-      ].contains(event.type)) return;
+      if (UNSUPPORTED_STATE_CHANGE.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, IFreeplayScriptedClass))
@@ -286,14 +283,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([
-        ScriptEventType.CAPSULE_SELECTED,
-        ScriptEventType.DIFFICULTY_SWITCH,
-        ScriptEventType.SONG_SELECTED,
-        ScriptEventType.FREEPLAY_INTRO,
-        ScriptEventType.FREEPLAY_OUTRO,
-        ScriptEventType.FREEPLAY_CLOSE
-      ].contains(event.type)) return;
+      if (UNSUPPORTED_FREEPLAY.contains(event.type)) return;
     }
 
     if (Std.isOfType(target, ICharacterSelectScriptedClass))
@@ -316,11 +306,7 @@ class ScriptEventDispatcher
     else
     {
       // If the target doesn't support the event, stop trying to dispatch.
-      if ([
-        ScriptEventType.CHARACTER_SELECTED,
-        ScriptEventType.CHARACTER_DESELECTED,
-        ScriptEventType.CHARACTER_CONFIRMED
-      ].contains(event.type)) return;
+      if (UNSUPPORTED_CHARACTER_SELECT.contains(event.type)) return;
     }
 
     // If we reach this line, it means a script event was dispatched while not being properly handled.

@@ -41,6 +41,67 @@ class NoteDiagnostics
   static var lastFrameEndAt:Float = 0.0;
   static var focused:Bool = true;
   static var pauseOccurred:Bool = false;
+  static var strumMicrosMax:Float = 0.0;
+  static var procMicrosMax:Float = 0.0;
+  static var evtMicrosSum:Float = 0.0;
+  static var strumStartedAt:Float = 0.0;
+  static var procStartedAt:Float = 0.0;
+  static var evtStartedAt:Float = 0.0;
+
+  /**
+   * Bracket for one strumline's note update (spawn, position, kill); the
+   * slowest single call in the window is reported so the wall's frame cost
+   * can be split between strumline work and note processing.
+   */
+  public static function markStrumBegin():Void
+  {
+    strumStartedAt = Timer.stamp();
+  }
+
+  /**
+   * Complete the strumline span started by `markStrumBegin`.
+   */
+  public static function markStrumEnd():Void
+  {
+    final micros:Float = (Timer.stamp() - strumStartedAt) * 1000000.0;
+    if (micros > strumMicrosMax) strumMicrosMax = micros;
+  }
+
+  /**
+   * Bracket for PlayState's per-frame note processing (hit windows and hit
+   * handling); the slowest call in the window is reported.
+   */
+  public static function markProcBegin():Void
+  {
+    procStartedAt = Timer.stamp();
+  }
+
+  /**
+   * Complete the note-processing span started by `markProcBegin`.
+   */
+  public static function markProcEnd():Void
+  {
+    final micros:Float = (Timer.stamp() - procStartedAt) * 1000000.0;
+    if (micros > procMicrosMax) procMicrosMax = micros;
+  }
+
+  /**
+   * Bracket for one scripted event dispatch (module/song/stage/character
+   * cascade); the window sum shows what note hits spend on dispatch.
+   */
+  public static function markEvtBegin():Void
+  {
+    evtStartedAt = Timer.stamp();
+  }
+
+  /**
+   * Accumulate the dispatch span started by `markEvtBegin` into the window
+   * total.
+   */
+  public static function markEvtEnd():Void
+  {
+    evtMicrosSum += (Timer.stamp() - evtStartedAt) * 1000000.0;
+  }
 
   /**
    * Track whether the game window currently has focus, so a freeze can be
@@ -238,7 +299,8 @@ class NoteDiagnostics
       + 'dataLen=$dataLen nextIdx=$nextIdx songPos=${Math.round(songPos)} startTs=${Math.round(startTs)} speed=$speed front=${Math.round(frontMs)} '
       + 'frameMs=$avgFrameMs maxFrameMs=$maxFrameMs buildUs=$avgBuildUs dispatchUs=$avgDispatchUs popups=$popupsCreated '
       + 'slowUpd=${Math.round(updateMicrosMax / 1000)} slowDraw=${Math.round(drawMicrosMax / 1000)} memMB=$heapMB '
-      + 'slowGap=${Math.round(gapMicrosMax / 1000)} focus=${focused ? 1 : 0} pauseOcc=${pauseOccurred ? 1 : 0}\n';
+      + 'slowGap=${Math.round(gapMicrosMax / 1000)} focus=${focused ? 1 : 0} pauseOcc=${pauseOccurred ? 1 : 0} '
+      + 'slowStrum=${Math.round(strumMicrosMax / 1000)} slowProc=${Math.round(procMicrosMax / 1000)} evtMs=${Math.round(evtMicrosSum / 1000)}\n';
     windowStartedAt = now;
 
     spawned = 0;
@@ -257,6 +319,9 @@ class NoteDiagnostics
     drawMicrosMax = 0.0;
     gapMicrosMax = 0.0;
     pauseOccurred = false;
+    strumMicrosMax = 0.0;
+    procMicrosMax = 0.0;
+    evtMicrosSum = 0.0;
 
     #if sys
     try

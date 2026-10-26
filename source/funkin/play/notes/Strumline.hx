@@ -360,7 +360,9 @@ class Strumline extends FlxSpriteGroup
   {
     super.update(elapsed);
 
+    NoteDiagnostics.markStrumBegin();
     updateNotes();
+    NoteDiagnostics.markStrumEnd();
 
     #if FEATURE_GHOST_TAPPING
     updateGhostTapTimer(elapsed);

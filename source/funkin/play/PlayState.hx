@@ -1631,6 +1631,8 @@ class PlayState extends MusicBeatSubState
 
   override public function dispatchEvent(event:ScriptEvent):Void
   {
+    NoteDiagnostics.markEvtBegin();
+
     // ORDER: Module, Song, Events, Notes, Stage, Conversation, Characters
     // Modules should get the first chance to cancel the event.
 
@@ -1653,6 +1655,8 @@ class PlayState extends MusicBeatSubState
 
     // Dispatch event to character script(s).
     if (currentStage != null) currentStage.dispatchToCharacters(event);
+
+    NoteDiagnostics.markEvtEnd();
   }
 
   /**
@@ -2857,6 +2861,8 @@ class PlayState extends MusicBeatSubState
      */
   function processNotes(elapsed:Float):Void
   {
+    NoteDiagnostics.markProcBegin();
+
     if (playerStrumline.notes?.members == null || opponentStrumline.notes?.members == null) return;
 
     // Process notes on the opponent's side.
@@ -3113,6 +3119,8 @@ class PlayState extends MusicBeatSubState
         }
       }
     }
+
+    NoteDiagnostics.markProcEnd();
   }
 
   function handleSkippedNotes():Void

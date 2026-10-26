@@ -49,6 +49,7 @@ class CreditsState extends MusicBeatState
     super.create();
 
     buildRows();
+    trace('[CREDITS] create: ${rows.length} rows');
 
     bg = new FlxSprite(Paths.image('menuDesat'));
     bg.antialiasing = true;
@@ -60,6 +61,8 @@ class CreditsState extends MusicBeatState
 
     for (i in 0...rows.length)
     {
+      trace('[CREDITS] row $i/${rows.length}');
+
       var row:CreditsMenuRow = rows[i];
       var isSelectable:Bool = row.selectable;
 
@@ -77,12 +80,16 @@ class CreditsState extends MusicBeatState
       {
         if (isSelectable && curSelected == -1) curSelected = i;
 
+        trace('[CREDITS] icon $iconPath row $i');
         var icon:FlxSprite = new FlxSprite().loadGraphic(Paths.image('credits/$iconPath'));
         icon.ID = i;
         iconArray.push(icon);
         add(icon);
       }
     }
+    trace('[CREDITS] rows done');
+
+    trace('[CREDITS] building hud');
 
     descBox = new FlxSprite().makeGraphic(1, 1, FlxColor.BLACK);
     descBox.alpha = 0.36;
@@ -97,6 +104,7 @@ class CreditsState extends MusicBeatState
     bg.color = colorFromString(rows[curSelected].color);
     intendedColor = bg.color;
     changeSelection(0);
+    trace('[CREDITS] selection ready');
 
     FunkinSound.playMusic('freeplayRandom', {
       startingVolume: 0.0,
@@ -105,14 +113,23 @@ class CreditsState extends MusicBeatState
       loop: true
     });
     FlxG.sound.music.fadeIn(6, 0, 0.8);
+    trace('[CREDITS] create done');
 
     #if mobile
     addBackButton(FlxG.width - 230, FlxG.height - 200, FlxColor.WHITE, exit, 0.7);
     #end
   }
 
+  var creditsUpdateLogged:Bool = false;
+
   override public function update(elapsed:Float):Void
   {
+    if (!creditsUpdateLogged)
+    {
+      creditsUpdateLogged = true;
+      trace('[CREDITS] first update');
+    }
+
     if (FlxG.sound.music != null && FlxG.sound.music.volume < 0.7)
     {
       FlxG.sound.music.volume += 0.5 * elapsed;

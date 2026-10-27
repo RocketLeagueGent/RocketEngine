@@ -61,7 +61,16 @@ class CreditsState extends MusicBeatState
 
     for (i in 0...rows.length)
     {
-      trace('[CREDITS] row $i/${rows.length} atlas ${funkin.ui.AlphaCharacter.atlasHits}/${funkin.ui.AlphaCharacter.atlasMisses} disk ${Paths.diskAtlasCalls}/${Paths.diskAtlasDecodes}');
+      var atlasStat:String = '${funkin.ui.AlphaCharacter.atlasHits}/${funkin.ui.AlphaCharacter.atlasMisses}';
+      var diskStat:String = '${Paths.diskAtlasCalls}/${Paths.diskAtlasDecodes}';
+      #if cpp
+      var gcMB:Int = Std.int(cpp.vm.Gc.memInfo(cpp.vm.Gc.MEM_INFO_USAGE) / (1024 * 1024));
+      #else
+      var gcMB:Int = 0;
+      #end
+      var bmpCount:Int = 0;
+      for (_ in @:privateAccess FlxG.bitmap._cache.keys()) bmpCount++;
+      trace('[CREDITS] row $i/${rows.length} atlas $atlasStat disk $diskStat gc=$gcMB bmp=$bmpCount');
 
       var row:CreditsMenuRow = rows[i];
       var isSelectable:Bool = row.selectable;

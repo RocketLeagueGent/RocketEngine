@@ -61,7 +61,7 @@ class CreditsState extends MusicBeatState
 
     for (i in 0...rows.length)
     {
-      trace('[CREDITS] row $i/${rows.length}');
+      trace('[CREDITS] row $i/${rows.length} atlas ${funkin.ui.AlphaCharacter.atlasHits}/${funkin.ui.AlphaCharacter.atlasMisses} disk ${Paths.diskAtlasCalls}/${Paths.diskAtlasDecodes}');
 
       var row:CreditsMenuRow = rows[i];
       var isSelectable:Bool = row.selectable;

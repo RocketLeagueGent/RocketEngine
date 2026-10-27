@@ -227,6 +227,9 @@ class Paths implements ConsoleClass
     return xml('ui/$key', library);
   }
 
+  public static var diskAtlasCalls:Int = 0;
+  public static var diskAtlasDecodes:Int = 0;
+
   public static function getSparrowAtlas(key:String, ?library:String):FlxAtlasFrames
   {
     var imagePath:String = image(key, library);
@@ -237,8 +240,13 @@ class Paths implements ConsoleClass
     // bitmap front-end can't load them by path, so build the frames from disk.
     if (!imagePath.contains(':') && sys.FileSystem.exists(imagePath) && sys.FileSystem.exists(xmlPath))
     {
+      diskAtlasCalls++;
       var bitmap:Null<openfl.display.BitmapData> = openfl.display.BitmapData.fromFile(imagePath);
-      if (bitmap != null) return FlxAtlasFrames.fromSparrow(bitmap, sys.io.File.getContent(xmlPath));
+      if (bitmap != null)
+      {
+        diskAtlasDecodes++;
+        return FlxAtlasFrames.fromSparrow(bitmap, sys.io.File.getContent(xmlPath));
+      }
     }
     #end
 

@@ -401,6 +401,9 @@ class AlphaCharacter extends FlxSprite
 
   private static var sharedAtlases:Map<String, FlxAtlasFrames> = [];
 
+  public static var atlasHits:Int = 0;
+  public static var atlasMisses:Int = 0;
+
   /**
    * Retrieve the letter-sheet atlas for `name`, building it only once.
    * Every letter sprite shares this atlas; rebuilding it per letter
@@ -413,8 +416,13 @@ class AlphaCharacter extends FlxSprite
     if (atlas != null && (atlas.parent == null || atlas.parent.isDestroyed)) atlas = null;
     if (atlas == null)
     {
+      atlasMisses++;
       atlas = Paths.getSparrowAtlas(name);
       sharedAtlases.set(name, atlas);
+    }
+    else
+    {
+      atlasHits++;
     }
     return atlas;
   }

@@ -73,11 +73,6 @@ haxelib run lime build html5 -debug      # secondary target
 git add source/ project.hxp              # NEVER assets/ or .omo/
 ```
 
-## PARALLEL SESSIONS
-- Multi-session setup: each parallel session opens in its own directory; its goal is the `## SESSION MISSION` block in that directory's `AGENTS.md`; shared status + handoffs live in root `SESSIONS.md` (untracked, like `docs/*_PLAN.md`).
-- Build/run serialization: take root `.build.lock` (track ID + timestamp, one line) before `lime build` or launching the game; remove it when done; locks >30min old may be broken (log it in `SESSIONS.md`).
-- Cross-session git: own files only, retry once on `.git/index.lock`, commit after green Windows build then html5 verify, never push — full rules in `SESSIONS.md`.
-
 ## NOTES
 - Windows debug builds are slower than HTML5 JIT (hxcpp -Od + pointer checks) — don't judge FPS from debug.
 - Measure FPS in-game via `FEATURE_DEBUG_DISPLAY` counter.

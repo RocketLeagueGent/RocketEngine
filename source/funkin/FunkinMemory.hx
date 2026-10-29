@@ -32,7 +32,7 @@ class FunkinMemory
    */
   public static inline function initialCache():Void
   {
-    var allImages:Array<String> = Assets.list();
+    var allImages:Array<String> = Assets.list(AssetType.IMAGE);
 
     for (file in allImages)
     {
@@ -210,7 +210,7 @@ class FunkinMemory
     graphic.persist = true;
     permanentCachedTextures.set(key, graphic);
     forceRender(graphic);
-    currentCachedTextures = permanentCachedTextures.copy();
+    currentCachedTextures.set(key, graphic);
   }
 
   public static function getCachedGraphic(path:String):Null<FlxGraphic>
@@ -291,6 +291,7 @@ class FunkinMemory
             FlxG.bitmap.removeKey(key);
             obj.persist = false;
             obj.destroy();
+            break;
           }
         }
       }

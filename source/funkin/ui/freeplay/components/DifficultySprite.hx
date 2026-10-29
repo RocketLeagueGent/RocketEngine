@@ -17,7 +17,8 @@ class DifficultySprite extends FlxSprite
     this.difficultyId = diffId;
 
     var assetDiffId:String = diffId;
-    while (!Assets.exists(Paths.image('freeplay/freeplay${assetDiffId}')))
+    var imagePath:String = Paths.image('freeplay/freeplay${assetDiffId}');
+    while (!Assets.exists(imagePath))
     {
       // Remove the last suffix of the difficulty id until we find an asset or there are no more suffixes.
       var assetDiffIdParts:Array<String> = assetDiffId.split('-');
@@ -28,6 +29,7 @@ class DifficultySprite extends FlxSprite
         return;
       };
       assetDiffId = assetDiffIdParts.join('-');
+      imagePath = Paths.image('freeplay/freeplay${assetDiffId}');
     }
 
     // Check for an XML to use an animation instead of an image.
@@ -39,7 +41,7 @@ class DifficultySprite extends FlxSprite
     }
     else
     {
-      this.loadGraphic(Paths.image('freeplay/freeplay' + assetDiffId));
+      this.loadGraphic(imagePath);
       trace('Loaded difficulty asset: freeplay/freeplay${assetDiffId} (from ${diffId})');
     }
   }

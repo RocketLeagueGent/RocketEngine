@@ -29,18 +29,20 @@ class PixelatedIcon extends FunkinSprite
     var charPath:String = "freeplay/icons/";
 
     final charIDParts:Array<String> = char.split("-");
-    var iconName:String = "";
     var lastValidIconName:String = "";
-    for (i in 0...charIDParts.length)
+    // Probe the longest prefix first and stop at the first hit: the full character
+    // id is the usual case, so this avoids resolving/probing every shorter prefix
+    // on disk (Paths.image -> PsychModHandler.resolve does real file I/O).
+    var seg:Int = charIDParts.length - 1;
+    while (seg >= 0)
     {
-      iconName += charIDParts[i];
-
+      var iconName:String = charIDParts.slice(0, seg + 1).join("-");
       if (imageAssetExists(Paths.image(charPath + '${iconName}pixel')))
       {
         lastValidIconName = iconName;
+        break;
       }
-
-      if (i < charIDParts.length - 1) iconName += '-';
+      seg--;
     }
 
     charPath += '${lastValidIconName}pixel';
@@ -48,7 +50,9 @@ class PixelatedIcon extends FunkinSprite
     var isAnimated = false;
     var isHealthIconFallback = false;
 
-    if (imageAssetExists(Paths.image(charPath)))
+    // lastValidIconName was validated by the probe above, so skip re-resolving it
+    // here; only the (rare) empty-prefix case still needs an on-disk check.
+    if (lastValidIconName != "" || imageAssetExists(Paths.image(charPath)))
     {
       isAnimated = imageAssetExists(Paths.file('images/$charPath.xml'));
 

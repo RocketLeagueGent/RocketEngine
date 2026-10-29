@@ -10,33 +10,19 @@ import funkin.modding.module.Module;
 @:nullSafety
 class ScriptEventDispatcher
 {
-  static final UNSUPPORTED_STATE_STAGE:Array<ScriptEventType> = [ScriptEventType.ADDED];
-
-  static final UNSUPPORTED_DIALOGUE:Array<ScriptEventType> = [ScriptEventType.DIALOGUE_START, ScriptEventType.DIALOGUE_LINE,
-    ScriptEventType.DIALOGUE_COMPLETE_LINE, ScriptEventType.DIALOGUE_SKIP, ScriptEventType.DIALOGUE_END];
-
-  static final UNSUPPORTED_NOTE:Array<ScriptEventType> = [ScriptEventType.NOTE_INCOMING, ScriptEventType.NOTE_HIT, ScriptEventType.NOTE_MISS,
-    ScriptEventType.NOTE_HOLD_DROP];
-
-  static final UNSUPPORTED_BPM_SYNC:Array<ScriptEventType> = [ScriptEventType.SONG_BEAT_HIT, ScriptEventType.SONG_STEP_HIT];
-
-  static final UNSUPPORTED_PLAY_STATE:Array<ScriptEventType> = [ScriptEventType.NOTE_GHOST_MISS, ScriptEventType.SONG_START,
-    ScriptEventType.SONG_END, ScriptEventType.SONG_RETRY, ScriptEventType.GAME_OVER, ScriptEventType.PAUSE, ScriptEventType.RESUME,
-    ScriptEventType.SONG_EVENT, ScriptEventType.COUNTDOWN_START, ScriptEventType.COUNTDOWN_STEP, ScriptEventType.COUNTDOWN_END,
-    ScriptEventType.SONG_LOADED];
-
-  static final UNSUPPORTED_STATE_CHANGE:Array<ScriptEventType> = [ScriptEventType.STATE_CHANGE_BEGIN, ScriptEventType.STATE_CHANGE_END,
-    ScriptEventType.SUBSTATE_OPEN_BEGIN, ScriptEventType.SUBSTATE_OPEN_END, ScriptEventType.SUBSTATE_CLOSE_BEGIN,
-    ScriptEventType.SUBSTATE_CLOSE_END, ScriptEventType.FOCUS_LOST, ScriptEventType.FOCUS_GAINED];
-
-  static final UNSUPPORTED_FREEPLAY:Array<ScriptEventType> = [ScriptEventType.CAPSULE_SELECTED, ScriptEventType.DIFFICULTY_SWITCH,
-    ScriptEventType.SONG_SELECTED, ScriptEventType.FREEPLAY_INTRO, ScriptEventType.FREEPLAY_OUTRO, ScriptEventType.FREEPLAY_CLOSE];
-
-  static final UNSUPPORTED_CHARACTER_SELECT:Array<ScriptEventType> = [ScriptEventType.CHARACTER_SELECTED, ScriptEventType.CHARACTER_DESELECTED,
-    ScriptEventType.CHARACTER_CONFIRMED];
-
   /**
    * Invoke the given event hook on the given scripted class.
+   *
+   * Every `ScriptEventType` maps to exactly one scripted-class "family" (note,
+   * dialogue, BPM-synced, PlayState, etc.). We classify the event with a single
+   * `switch` and then perform at most one `Std.isOfType` check for that family,
+   * instead of walking an 8-branch interface chain (each with its own `isOfType`
+   * plus a linear `.contains()` scan) on every dispatch. This keeps the hot
+   * gameplay path (note hits/misses) cheap regardless of build type.
+   *
+   * Event types with no matching family (`KEY_DOWN`, `KEY_UP`) fall through to
+   * `default` and throw, so unhandled types are still surfaced.
+   *
    * @param target The target class to call script hooks on.
    * @param event The event, which determines the script hook to call and provides parameters for it.
    */
@@ -47,271 +33,273 @@ class ScriptEventDispatcher
     target.onScriptEvent(event);
 
     // If one target says to stop propagation, stop.
-    if (!event.shouldPropagate)
-    {
-      return;
-    }
+    if (!event.shouldPropagate) return;
 
-    // IScriptedClass
     switch (event.type)
     {
       case CREATE:
         target.onCreate(event);
-        return;
       case STATE_CREATE:
         if (Std.isOfType(target, Module))
         {
           var t:Module = cast(target, Module);
           t.onStateCreate(event);
         }
-        return;
       case DESTROY:
         target.onDestroy(event);
-        return;
       case UPDATE:
         target.onUpdate(cast event);
-        return;
-      default: // Continue;
-    }
-
-    if (Std.isOfType(target, IStateStageProp))
-    {
-      var t:IStateStageProp = cast(target, IStateStageProp);
-      switch (event.type)
-      {
-        case ADDED:
+      case ADDED:
+        if (Std.isOfType(target, IStateStageProp))
+        {
+          var t:IStateStageProp = cast(target, IStateStageProp);
           t.onAdd(cast event);
-          return;
-        default: // Continue;
-      }
-    }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_STATE_STAGE.contains(event.type)) return;
-    }
-
-    if (Std.isOfType(target, IDialogueScriptedClass))
-    {
-      var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
-      switch (event.type)
-      {
-        case DIALOGUE_START:
+        }
+      case DIALOGUE_START:
+        if (Std.isOfType(target, IDialogueScriptedClass))
+        {
+          var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
           t.onDialogueStart(cast event);
-          return;
-        case DIALOGUE_LINE:
+        }
+      case DIALOGUE_LINE:
+        if (Std.isOfType(target, IDialogueScriptedClass))
+        {
+          var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
           t.onDialogueLine(cast event);
-          return;
-        case DIALOGUE_COMPLETE_LINE:
+        }
+      case DIALOGUE_COMPLETE_LINE:
+        if (Std.isOfType(target, IDialogueScriptedClass))
+        {
+          var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
           t.onDialogueCompleteLine(cast event);
-          return;
-        case DIALOGUE_SKIP:
+        }
+      case DIALOGUE_SKIP:
+        if (Std.isOfType(target, IDialogueScriptedClass))
+        {
+          var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
           t.onDialogueSkip(cast event);
-          return;
-        case DIALOGUE_END:
+        }
+      case DIALOGUE_END:
+        if (Std.isOfType(target, IDialogueScriptedClass))
+        {
+          var t:IDialogueScriptedClass = cast(target, IDialogueScriptedClass);
           t.onDialogueEnd(cast event);
-          return;
-        default: // Continue;
-      }
-    }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_DIALOGUE.contains(event.type)) return;
-    }
-
-    if (Std.isOfType(target, INoteScriptedClass))
-    {
-      var t:INoteScriptedClass = cast(target, INoteScriptedClass);
-      switch (event.type)
-      {
-        case NOTE_INCOMING:
+        }
+      case NOTE_INCOMING:
+        if (Std.isOfType(target, INoteScriptedClass))
+        {
+          var t:INoteScriptedClass = cast(target, INoteScriptedClass);
           t.onNoteIncoming(cast event);
-          return;
-        case NOTE_HIT:
+        }
+      case NOTE_HIT:
+        if (Std.isOfType(target, INoteScriptedClass))
+        {
+          var t:INoteScriptedClass = cast(target, INoteScriptedClass);
           t.onNoteHit(cast event);
-          return;
-        case NOTE_MISS:
+        }
+      case NOTE_MISS:
+        if (Std.isOfType(target, INoteScriptedClass))
+        {
+          var t:INoteScriptedClass = cast(target, INoteScriptedClass);
           t.onNoteMiss(cast event);
-          return;
-        case NOTE_HOLD_DROP:
+        }
+      case NOTE_HOLD_DROP:
+        if (Std.isOfType(target, INoteScriptedClass))
+        {
+          var t:INoteScriptedClass = cast(target, INoteScriptedClass);
           t.onNoteHoldDrop(cast event);
-          return;
-        default: // Continue;
-      }
-    }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_NOTE.contains(event.type)) return;
-    }
-
-    if (Std.isOfType(target, IBPMSyncedScriptedClass))
-    {
-      var t:IBPMSyncedScriptedClass = cast(target, IBPMSyncedScriptedClass);
-      switch (event.type)
-      {
-        case SONG_BEAT_HIT:
+        }
+      case SONG_BEAT_HIT:
+        if (Std.isOfType(target, IBPMSyncedScriptedClass))
+        {
+          var t:IBPMSyncedScriptedClass = cast(target, IBPMSyncedScriptedClass);
           t.onBeatHit(cast event);
-          return;
-        case SONG_STEP_HIT:
+        }
+      case SONG_STEP_HIT:
+        if (Std.isOfType(target, IBPMSyncedScriptedClass))
+        {
+          var t:IBPMSyncedScriptedClass = cast(target, IBPMSyncedScriptedClass);
           t.onStepHit(cast event);
-          return;
-        default: // Continue;
-      }
-    }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_BPM_SYNC.contains(event.type)) return;
-    }
-
-    if (Std.isOfType(target, IPlayStateScriptedClass))
-    {
-      var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
-      switch (event.type)
-      {
-        case NOTE_GHOST_MISS:
+        }
+      case NOTE_GHOST_MISS:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onNoteGhostMiss(cast event);
-          return;
-        case SONG_START:
+        }
+      case SONG_START:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onSongStart(event);
-          return;
-        case SONG_END:
+        }
+      case SONG_END:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onSongEnd(event);
-          return;
-        case SONG_RETRY:
+        }
+      case SONG_RETRY:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onSongRetry(cast event);
-          return;
-        case GAME_OVER:
+        }
+      case GAME_OVER:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onGameOver(event);
-          return;
-        case PAUSE:
+        }
+      case PAUSE:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onPause(cast event);
-          return;
-        case RESUME:
+        }
+      case RESUME:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onResume(event);
-          return;
-        case SONG_EVENT:
+        }
+      case SONG_EVENT:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onSongEvent(cast event);
-          return;
-        case COUNTDOWN_START:
+        }
+      case COUNTDOWN_START:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onCountdownStart(cast event);
-          return;
-        case COUNTDOWN_STEP:
+        }
+      case COUNTDOWN_STEP:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onCountdownStep(cast event);
-          return;
-        case COUNTDOWN_END:
+        }
+      case COUNTDOWN_END:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onCountdownEnd(cast event);
-          return;
-        case SONG_LOADED:
+        }
+      case SONG_LOADED:
+        if (Std.isOfType(target, IPlayStateScriptedClass))
+        {
+          var t:IPlayStateScriptedClass = cast(target, IPlayStateScriptedClass);
           t.onSongLoaded(cast event);
-          return;
-        default: // Continue;
-      }
-    }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_PLAY_STATE.contains(event.type)) return;
-    }
-
-    if (Std.isOfType(target, IStateChangingScriptedClass))
-    {
-      var t = cast(target, IStateChangingScriptedClass);
-      switch (event.type)
-      {
-        case STATE_CHANGE_BEGIN:
+        }
+      case STATE_CHANGE_BEGIN:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onStateChangeBegin(cast event);
-          return;
-        case STATE_CHANGE_END:
+        }
+      case STATE_CHANGE_END:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onStateChangeEnd(cast event);
-          return;
-        case SUBSTATE_OPEN_BEGIN:
+        }
+      case SUBSTATE_OPEN_BEGIN:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onSubStateOpenBegin(cast event);
-          return;
-        case SUBSTATE_OPEN_END:
+        }
+      case SUBSTATE_OPEN_END:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onSubStateOpenEnd(cast event);
-          return;
-        case SUBSTATE_CLOSE_BEGIN:
+        }
+      case SUBSTATE_CLOSE_BEGIN:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onSubStateCloseBegin(cast event);
-          return;
-        case SUBSTATE_CLOSE_END:
+        }
+      case SUBSTATE_CLOSE_END:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onSubStateCloseEnd(cast event);
-          return;
-        case FOCUS_LOST:
+        }
+      case FOCUS_LOST:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onFocusLost(cast event);
-          return;
-        case FOCUS_GAINED:
+        }
+      case FOCUS_GAINED:
+        if (Std.isOfType(target, IStateChangingScriptedClass))
+        {
+          var t:IStateChangingScriptedClass = cast(target, IStateChangingScriptedClass);
           t.onFocusGained(cast event);
-          return;
-        default: // Continue;
-      }
-    }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_STATE_CHANGE.contains(event.type)) return;
-    }
-
-    if (Std.isOfType(target, IFreeplayScriptedClass))
-    {
-      var t:IFreeplayScriptedClass = cast target;
-      switch (event.type)
-      {
-        case CAPSULE_SELECTED:
+        }
+      case CAPSULE_SELECTED:
+        if (Std.isOfType(target, IFreeplayScriptedClass))
+        {
+          var t:IFreeplayScriptedClass = cast target;
           t.onCapsuleSelected(cast event);
-          return;
-        case DIFFICULTY_SWITCH:
+        }
+      case DIFFICULTY_SWITCH:
+        if (Std.isOfType(target, IFreeplayScriptedClass))
+        {
+          var t:IFreeplayScriptedClass = cast target;
           t.onDifficultySwitch(cast event);
-          return;
-        case SONG_SELECTED:
+        }
+      case SONG_SELECTED:
+        if (Std.isOfType(target, IFreeplayScriptedClass))
+        {
+          var t:IFreeplayScriptedClass = cast target;
           t.onSongSelected(cast event);
-          return;
-        case FREEPLAY_INTRO:
+        }
+      case FREEPLAY_INTRO:
+        if (Std.isOfType(target, IFreeplayScriptedClass))
+        {
+          var t:IFreeplayScriptedClass = cast target;
           t.onFreeplayIntroDone(cast event);
-          return;
-        case FREEPLAY_OUTRO:
+        }
+      case FREEPLAY_OUTRO:
+        if (Std.isOfType(target, IFreeplayScriptedClass))
+        {
+          var t:IFreeplayScriptedClass = cast target;
           t.onFreeplayOutro(cast event);
-          return;
-        case FREEPLAY_CLOSE:
+        }
+      case FREEPLAY_CLOSE:
+        if (Std.isOfType(target, IFreeplayScriptedClass))
+        {
+          var t:IFreeplayScriptedClass = cast target;
           t.onFreeplayClose(cast event);
-          return;
-        default: // Continue;
-      }
-    }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_FREEPLAY.contains(event.type)) return;
-    }
-
-    if (Std.isOfType(target, ICharacterSelectScriptedClass))
-    {
-      var t:ICharacterSelectScriptedClass = cast target;
-      switch (event.type)
-      {
-        case CHARACTER_SELECTED:
+        }
+      case CHARACTER_SELECTED:
+        if (Std.isOfType(target, ICharacterSelectScriptedClass))
+        {
+          var t:ICharacterSelectScriptedClass = cast target;
           t.onCharacterSelect(cast event);
-          return;
-        case CHARACTER_DESELECTED:
+        }
+      case CHARACTER_DESELECTED:
+        if (Std.isOfType(target, ICharacterSelectScriptedClass))
+        {
+          var t:ICharacterSelectScriptedClass = cast target;
           t.onCharacterDeselect(cast event);
-          return;
-        case CHARACTER_CONFIRMED:
+        }
+      case CHARACTER_CONFIRMED:
+        if (Std.isOfType(target, ICharacterSelectScriptedClass))
+        {
+          var t:ICharacterSelectScriptedClass = cast target;
           t.onCharacterConfirm(cast event);
-          return;
-        default: // Continue;
-      }
+        }
+      default:
+        // If we reach this case, a script event was dispatched while not being properly handled.
+        // Throw an error so we know to add additional fallbacks.
+        throw 'No corresponding function called for dispatched event type: ${event.type}';
     }
-    else
-    {
-      // If the target doesn't support the event, stop trying to dispatch.
-      if (UNSUPPORTED_CHARACTER_SELECT.contains(event.type)) return;
-    }
-
-    // If we reach this line, it means a script event was dispatched while not being properly handled.
-    // Throw an error so we know to add additional fallbacks.
-    throw 'No corresponding function called for dispatched event type: ${event.type}';
   }
 
   public static function callEventOnAllTargets(targets:Iterator<IScriptedClass>, event:ScriptEvent):Void

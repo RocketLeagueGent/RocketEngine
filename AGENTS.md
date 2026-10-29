@@ -46,6 +46,13 @@ project.hxp    # THE project file (not Project.xml) — libs, assets libs, featu
 | `FunkinSound` | class | `source/funkin/audio/FunkinSound.hx` | sound cache + Psych FS-audio fallback |
 | `PolymodHandler` | static | `source/funkin/modding/PolymodHandler.hx` | V-Slice mod lifecycle |
 
+## BUILD ENVIRONMENT (haxelib / lime.ndll) — READ BEFORE BUILDING
+- Deps resolve via **project-local `.\.haxelib`** (gitignored), which **shadows** the global repo `C:\HaxeToolkit\haxe\lib`. `haxelib path lime` → `.\.haxelib\lime\git`.
+- `hmm.json` pins lime to a **git URL** (`github.com/FunkinCrew/lime`). That clone's `ndll\` folders hold only `.gitignore` — **no prebuilt `lime.ndll`** (the repo gitignores binaries). A fresh `hmm install` therefore yields a lime that cannot build.
+- The working binary for the pinned lime commit lives in **`export\debug\windows\bin\lime.ndll`** (copied there by a successful build). If `.\.haxelib\lime\git\ndll\Windows64\` is empty, copy that file in (as both `lime.ndll` and `lime-debug.ndll`). Do NOT use the global repo's lime `.ndll` — it is an older commit missing primitives the project-local source calls (e.g. `lime_font_get_glyph_kerning`).
+- `.\.haxelib\lime\git` currently = commit `268dacfb` (2026-08-17). Global `lime\git` = `ad0080e7` (older, incompatible).
+- Runtime mods are read from **`export\debug\windows\bin\mods\`** (next to the exe), not `example_mods/`.
+
 ## CONVENTIONS
 - Format: `hxformat.json` — 2-space indent, 160 max line; JSON via Prettier (`.prettierrc.js`); quality via `checkstyle.json`. See `CODESTYLE.md`.
 - Build order: **Windows debug first, then html5**. Commit ONLY after Windows build green; html5 commit only if fixes were needed.
@@ -77,4 +84,6 @@ git add source/ project.hxp              # NEVER assets/ or .omo/
 - Windows debug builds are slower than HTML5 JIT (hxcpp -Od + pointer checks) — don't judge FPS from debug.
 - Measure FPS in-game via `FEATURE_DEBUG_DISPLAY` counter.
 - PowerShell 5.1 shell: no `&&`, no `rg` (use `Select-String`).
+- Event dispatch: `PlayState.dispatchEvent` fans out 7 hops (modules→song→events→notekinds→stage→conversation→characters), each funnelling through `ScriptEventDispatcher.callEvent`. That fn is now a single `switch` on `event.type` + one `isOfType` (was an 8-branch `isOfType`+`.contains()` chain). Instrument via `source/funkin/util/NoteDiagnostics.hx` → `export\debug\windows\bin\note_diag.log` (fields: `evtMs`=dispatch wall-time/5s, `slowProc`, `slowDraw`, `sampled`=visual-pitch skips, `spawned`/`kills`).
+- "Lag" reports: check WHICH song. `NewFall Tracks with chart` mod ships joke spam-charts (e.g. `floccinaucinihilipilificatiophobia-hard.json`, 42 MB → 2.26M notes). Heavy `evtMs` there = chart volume, not an engine bug; sampler already skips invisible notes cheaply.
 - Ongoing streams (as of this commit): FPS Plus port (GPUBitmap/ImageCache/AudioCache), menu-load optimization, then: Shaggy mod port, Shaggy×Matt (Kade) port, multikey + V-slice↔Psych chart converter.

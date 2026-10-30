@@ -133,12 +133,28 @@ class PsychLuaHandler
   }
 
   /**
+   * Whether any Lua script is currently live. The Psych event bridge and every
+   * `callOnLuas` fan-out short-circuit on this so a session with no Lua mods
+   * (the common case) pays only an int comparison instead of timing-global syncs,
+   * array allocation, and per-script calls.
+   */
+  public static inline function hasLiveScripts():Bool
+  {
+    #if cpp
+    return LuaScript.allScripts.length > 0;
+    #else
+    return false;
+    #end
+  }
+
+  /**
    * Invoke a global Lua function on every live script.
    * @return True when a script returned Function_Stop and `ignoreStops` is false.
    */
   public static function callOnLuas(callback:String, ?args:Array<Dynamic>, ignoreStops:Bool = false):Bool
   {
     #if cpp
+    if (LuaScript.allScripts.length == 0) return false;
     if (args == null) args = [];
     syncTimingGlobals();
     var stopped:Bool = false;
@@ -164,6 +180,7 @@ class PsychLuaHandler
   public static function hasAnyCallback(callback:String):Bool
   {
     #if cpp
+    if (LuaScript.allScripts.length == 0) return false;
     for (script in [for (s in LuaScript.allScripts) s])
     {
       if (script.has(callback)) return true;

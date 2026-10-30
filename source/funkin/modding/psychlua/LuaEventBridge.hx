@@ -32,32 +32,38 @@ class LuaEventBridge extends Module
 
   override public function onUpdate(event:UpdateScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     PsychLuaHandler.pollScriptChanges(event.elapsed);
     PsychLuaHandler.callOnLuas('onUpdate', [event.elapsed], true);
   }
 
   override public function onCountdownStart(event:CountdownScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     if (PsychLuaHandler.callOnLuas('onStartCountdown')) event.cancelEvent();
   }
 
   override public function onCountdownStep(event:CountdownScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     PsychLuaHandler.callOnLuas('onCountdownTick', [countdownIndex(event.step)], true);
   }
 
   override public function onCountdownEnd(event:CountdownScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     PsychLuaHandler.callOnLuas('onCountdownTick', [4], true);
   }
 
   override public function onStepHit(event:SongTimeScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     PsychLuaHandler.callOnLuas('onStepHit', [], true);
   }
 
   override public function onBeatHit(event:SongTimeScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     PsychLuaHandler.callOnLuas('onBeatHit', [], true);
   }
 
@@ -76,6 +82,8 @@ class LuaEventBridge extends Module
 
   override public function onSongEvent(event:SongEventScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
+
     var name:String = event.eventData != null ? event.eventData.eventKind : '';
     var value1:String = '';
     var value2:String = '';
@@ -110,6 +118,7 @@ class LuaEventBridge extends Module
   override public function onNoteHit(event:HitNoteScriptEvent):Void
   {
     if (event.note == null) return;
+    if (!PsychLuaHandler.hasLiveScripts()) return;
 
     var args:Array<Dynamic> = [event.note.direction, event.note, event.note.isHoldNote];
     var callback:String = isPlayerNote(event.note) ? 'goodNoteHit' : 'opponentNoteHit';
@@ -119,11 +128,13 @@ class LuaEventBridge extends Module
   override public function onNoteMiss(event:NoteScriptEvent):Void
   {
     if (event.note == null) return;
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     if (PsychLuaHandler.callOnLuas('noteMiss', [event.note.direction, event.note, event.note.isHoldNote])) event.cancelEvent();
   }
 
   override public function onNoteGhostMiss(event:GhostMissNoteScriptEvent):Void
   {
+    if (!PsychLuaHandler.hasLiveScripts()) return;
     if (PsychLuaHandler.callOnLuas('onGhostTap', [event.dir])) event.cancelEvent();
   }
 

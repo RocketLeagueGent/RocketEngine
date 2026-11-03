@@ -137,6 +137,10 @@ class ChartEditorImportExportHandler
 
   public static function buildChartDataFromSong(song:Song, variation:String):Null<SongChartData>
   {
+    // Psych Engine mods carry their charts outside the registry; parse them on
+    // demand here (idempotent — already-loaded difficulties are skipped).
+    funkin.modding.PsychModHandler.ensureChartData(song);
+
     var notes:Map<String, Array<SongNoteData>> = [];
     var scrollSpeed:Map<String, Float> = [];
     var events:Array<SongEventData> = [];

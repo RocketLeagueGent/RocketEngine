@@ -101,6 +101,16 @@ class PsychModHandler
   /** Normalized song ids in scan order (stable for list UIs). */
   public static var allSongIds:Array<String> = [];
 
+  /**
+   * Song ids actually inserted into `SongRegistry.entries`. A V-Slice registry
+   * entry may shadow a Psych song with the same id; only these ids should get
+   * lazy chart loading via `ensureChartData`.
+   */
+  public static var registeredSongIds:Map<String, Bool> = [];
+
+  /** Per-session chart load tracking: song id -> difficulties parsed by `ensureChartData`. */
+  static var loadedChartDiffs:Map<String, Array<String>> = [];
+
   /** Normalized character id -> absolute path of its `.json` definition. */
   public static var characterFiles:Map<String, String> = [];
 
@@ -319,17 +329,20 @@ class PsychModHandler
   }
 
   /**
-   * Build registry entries for every indexed Psych Engine song by converting
-   * each difficulty chart through `FNFLegacyImporter`.
+   * Build registry entries for every indexed Psych Engine song.
    *
-   * Each `<song>-<diff>.json` is parsed as FNF Legacy format; the first
-   * successful parse provides the metadata, and every difficulty's chart data
-   * is merged into one `SongChartData`. Songs that fail to parse are skipped
+   * BOOT COST MUST STAY METADATA-ONLY: only ONE chart file per song (the
+   * smallest on disk) is parsed, and only to migrate `SongMetadata`. Chart
+   * notes are parsed lazily by `ensureChartData()` the first time the song is
+   * played or opened in an editor — parsing every difficulty eagerly at boot
+   * cost 63s for an 8-song modpack containing a 42MB joke chart.
+   * Songs whose metadata can't be read from any chart file are skipped
    * (with a trace) so one bad chart can't block the rest.
    * @return Songs ready to insert into `SongRegistry.entries`.
    */
   public static function buildSongEntries():Array<Song>
   {
+    loadedChartDiffs.clear();
     var result:Array<Song> = [];
 
     for (songId in allSongIds)
@@ -350,54 +363,53 @@ class PsychModHandler
           return a < b ? -1 : 1;
         });
 
-        var metadata:Null<SongMetadata> = null;
-        var chart:Null<SongChartData> = null;
-        var parsedDiffs:Array<String> = [];
-
+        // Every chart file carries the metadata; parse the SMALLEST one so boot
+        // cost tracks metadata size, not the full chart set. Candidates fall
+        // back to the next smallest only when a file fails to parse.
+        var candidates:Array<{path:String, size:Int}> = [];
         for (diff in diffs)
         {
           var chartPath:Null<String> = getChartPath(songId, diff);
-          if (chartPath == null) continue;
+          if (chartPath != null) candidates.push({path: chartPath, size: safeFileSize(chartPath)});
+        }
+        if (candidates.length == 0) continue;
+        candidates.sort(function(a:{path:String, size:Int}, b:{path:String, size:Int}):Int
+        {
+          if (a.size < 0) return 1;
+          if (b.size < 0) return -1;
+          return a.size - b.size;
+        });
 
-          var raw:Null<String> = FileUtil.readStringFromPath(chartPath);
-          if (raw == null || raw.length == 0) continue;
-
-          var legacy:Null<FNFLegacyData> = parseChartRaw(raw, chartPath);
-          if (legacy == null)
+        var metadata:Null<SongMetadata> = null;
+        for (candidate in candidates)
+        {
+          try
           {
-            trace('PsychModHandler: failed to parse chart "$chartPath" (not Legacy-wrapped and not Psych-flat).');
+            var raw:Null<String> = FileUtil.readStringFromPath(candidate.path);
+            if (raw == null || raw.length == 0) continue;
+
+            var legacy:Null<FNFLegacyData> = parseChartRaw(raw, candidate.path);
+            if (legacy == null)
+            {
+              trace('PsychModHandler: failed to parse chart "${candidate.path}" (not Legacy-wrapped and not Psych-flat).');
+              continue;
+            }
+
+            metadata = FNFLegacyImporter.migrateMetadata(legacy, diffs[0]);
+            break;
+          }
+          catch (e:Dynamic)
+          {
+            trace('PsychModHandler: failed to read metadata from "${candidate.path}": $e');
             continue;
           }
-
-          var parsedChart:SongChartData = FNFLegacyImporter.migrateChartData(legacy, diff);
-
-          if (metadata == null || chart == null)
-          {
-            metadata = FNFLegacyImporter.migrateMetadata(legacy, diff);
-            chart = parsedChart;
-          }
-          else
-          {
-            // Merge additional difficulty files into the shared chart data.
-            for (k => v in parsedChart.notes) chart.notes.set(k, v);
-            for (k => v in parsedChart.scrollSpeed) chart.scrollSpeed.set(k, v);
-            if (chart.events.length == 0) chart.events = parsedChart.events;
-          }
-          parsedDiffs.push(diff);
         }
+        if (metadata == null) continue;
 
-        if (metadata == null || chart == null || parsedDiffs.length == 0) continue;
+        metadata.playData.difficulties = diffs;
 
-        // Merge Psych events.json (separate file, nested format) into the chart's events.
-        var psychEvents:Array<SongEventData> = loadChartEvents(songId);
-        if (psychEvents.length > 0)
-        {
-          chart.events = chart.events.concat(psychEvents);
-        }
-
-        metadata.playData.difficulties = parsedDiffs;
-
-        result.push(Song.buildRaw(songId, [metadata], Constants.DEFAULT_VARIATION, [Constants.DEFAULT_VARIATION => chart], false, false));
+        // No chart data here: notes load lazily via ensureChartData().
+        result.push(Song.buildRaw(songId, [metadata], Constants.DEFAULT_VARIATION, [], false, false));
       }
       catch (e:Dynamic)
       {
@@ -407,6 +419,135 @@ class PsychModHandler
     }
 
     return result;
+  }
+
+  /**
+   * Whether a song id was registered from a Psych mod (and not shadowed by a
+   * V-Slice registry entry carrying the same id).
+   */
+  public static function hasSong(songId:String):Bool
+  {
+    return registeredSongIds.exists(normalizeId(songId));
+  }
+
+  /**
+   * Forget per-session registration and chart-load state (called on registry reload).
+   */
+  public static function resetSongLoadState():Void
+  {
+    registeredSongIds.clear();
+    loadedChartDiffs.clear();
+  }
+
+  /**
+   * Parse Psych chart files on demand and attach them to a Song.
+   *
+   * `buildSongEntries` registers only metadata at boot; this performs the full
+   * difficulty/chart merge the first time a song is played or opened in an
+   * editor, mirroring the V-Slice lazy `parseEntryChartData` design. Already
+   * parsed difficulties are tracked, so repeat calls are free.
+   * @param song Registry song to attach chart data to.
+   * @param onlyDiff Load only this difficulty (the play path: a 42MB chart
+   *                 costs only what the selected difficulty costs); null loads
+   *                 every difficulty (the editor path, which needs them all).
+   * @return True when new chart data was attached.
+   */
+  public static function ensureChartData(song:Song, ?onlyDiff:String):Bool
+  {
+    var songId:String = normalizeId(song.id);
+    if (!registeredSongIds.exists(songId)) return false;
+
+    var loaded:Null<Array<String>> = loadedChartDiffs.get(songId);
+    if (loaded == null)
+    {
+      loaded = [];
+      loadedChartDiffs.set(songId, loaded);
+    }
+
+    var diffs:Array<String> = listChartDifficulties(songId);
+    if (diffs.length == 0) return false;
+
+    var wanted:Array<String> = [];
+    if (onlyDiff != null)
+    {
+      // Fabricated difficulties (e.g. story-mode "erect") still resolve to the
+      // base `<song>.json` through getChartPath's fallback.
+      var lc:String = onlyDiff.toLowerCase().trim();
+      if (!loaded.contains(lc)) wanted.push(lc);
+    }
+    else
+    {
+      for (diff in diffs)
+      {
+        if (!loaded.contains(diff)) wanted.push(diff);
+      }
+    }
+    if (wanted.length == 0) return false;
+
+    var chart:Null<SongChartData> = null;
+    var loadedAny:Bool = false;
+
+    for (diff in wanted)
+    {
+      var chartPath:Null<String> = getChartPath(songId, diff);
+      if (chartPath == null) continue;
+
+      var raw:Null<String> = FileUtil.readStringFromPath(chartPath);
+      if (raw == null || raw.length == 0) continue;
+
+      var legacy:Null<FNFLegacyData> = parseChartRaw(raw, chartPath);
+      if (legacy == null)
+      {
+        trace('PsychModHandler: failed to parse chart "$chartPath" (not Legacy-wrapped and not Psych-flat).');
+        continue;
+      }
+
+      var parsedChart:SongChartData = FNFLegacyImporter.migrateChartData(legacy, diff);
+
+      if (chart == null)
+      {
+        chart = parsedChart;
+      }
+      else
+      {
+        // Merge additional difficulty files into the shared chart data.
+        for (k => v in parsedChart.notes) chart.notes.set(k, v);
+        for (k => v in parsedChart.scrollSpeed) chart.scrollSpeed.set(k, v);
+        if (chart.events.length == 0) chart.events = parsedChart.events;
+      }
+
+      loaded.push(diff);
+      loadedAny = true;
+    }
+
+    if (!loadedAny || chart == null) return false;
+
+    // Merge Psych events.json (separate file, nested format) into the chart's events.
+    var psychEvents:Array<SongEventData> = loadChartEvents(songId);
+    if (psychEvents.length > 0)
+    {
+      chart.events = chart.events.concat(psychEvents);
+    }
+
+    @:privateAccess song.applyChartData(chart, Constants.DEFAULT_VARIATION);
+    return true;
+  }
+
+  /** Size of a file in bytes, or -1 when unavailable (e.g. non-sys targets). */
+  static function safeFileSize(path:String):Int
+  {
+    #if sys
+    try
+    {
+      return sys.FileSystem.stat(path).size;
+    }
+    catch (e:Dynamic)
+    {
+      return -1;
+    }
+    #else
+    return -1;
+    #end
   }
 
   /**

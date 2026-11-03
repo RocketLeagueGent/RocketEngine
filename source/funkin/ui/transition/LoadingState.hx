@@ -77,7 +77,7 @@ class LoadingState extends MusicBeatSubState
         }
 
         var chartStamp:Float = haxe.Timer.stamp();
-        playParams.targetSong.cacheCharts(true);
+        playParams.targetSong.cacheCharts(true, playParams.targetDifficulty ?? Constants.DEFAULT_DIFFICULTY);
         trace('[PERF] LoadingState cacheCharts: ${Std.int((haxe.Timer.stamp() - chartStamp) * 1000)}ms');
 
         // Preload the song for the play state.
@@ -315,7 +315,7 @@ class LoadingState extends MusicBeatSubState
     if (!(params.overrideMusic ?? false))
     {
       var chartStamp:Float = haxe.Timer.stamp();
-      params.targetSong.cacheCharts(true);
+      params.targetSong.cacheCharts(true, params.targetDifficulty ?? Constants.DEFAULT_DIFFICULTY);
       trace('[PERF] LoadingState cacheCharts: ${Std.int((haxe.Timer.stamp() - chartStamp) * 1000)}ms');
     }
 

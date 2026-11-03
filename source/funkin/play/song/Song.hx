@@ -346,8 +346,9 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
   /**
    * Parse and cache the chart for all difficulties of this song.
    * @param force Whether to forcibly clear the list of charts first.
+   * @param onlyDiff Psych mods: load only this difficulty on demand (null = every difficulty).
    */
-  public function cacheCharts(force:Bool = false):Void
+  public function cacheCharts(force:Bool = false, ?onlyDiff:String):Void
   {
     if (force)
     {
@@ -374,6 +375,12 @@ class Song implements IPlayStateScriptedClass implements IRegistryEntry<SongMeta
       if (chart == null) continue;
       applyChartData(chart, vari);
     }
+
+    // Psych Engine mods keep their chart files outside the registry; parse the
+    // requested difficulty (or all of them) on demand. onlyDiff keeps first-play
+    // cost proportional to the difficulty actually being played. No-op for
+    // non-Psych songs.
+    funkin.modding.PsychModHandler.ensureChartData(this, onlyDiff);
 
     // RocketEngine: fill fabricated fallback difficulties (no chart file on disk)
     // with an available chart, so every Story Mode difficulty stays playable.

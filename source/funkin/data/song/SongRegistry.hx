@@ -113,6 +113,7 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     //
     // PSYCH ENGINE MOD ENTRIES
     //
+    funkin.modding.PsychModHandler.resetSongLoadState();
     var psychSongIds:Array<String> = funkin.modding.PsychModHandler.allSongIds;
     if (psychSongIds.length > 0)
     {
@@ -128,6 +129,7 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
           continue;
         }
         entries.set(psychSong.id, psychSong);
+        funkin.modding.PsychModHandler.registeredSongIds.set(psychSong.id, true);
         log('Registered Psych Engine song: ${psychSong.id}');
       }
     }

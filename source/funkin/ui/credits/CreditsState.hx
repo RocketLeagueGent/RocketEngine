@@ -28,6 +28,7 @@ class CreditsState extends MusicBeatState
   var grpOptions:FlxTypedGroup<Alphabet>;
   var iconArray:Array<FlxSprite> = [];
   var rows:Array<CreditsMenuRow> = [];
+  var optionForRow:Array<Null<Alphabet>> = [];
 
   var bg:FlxSprite;
   var descText:FlxText;
@@ -59,44 +60,10 @@ class CreditsState extends MusicBeatState
     grpOptions = new FlxTypedGroup<Alphabet>();
     add(grpOptions);
 
-    for (i in 0...rows.length)
-    {
-      var atlasStat:String = '${funkin.ui.AlphaCharacter.atlasHits}/${funkin.ui.AlphaCharacter.atlasMisses}';
-      var diskStat:String = '${Paths.diskAtlasCalls}/${Paths.diskAtlasDecodes}';
-      #if cpp
-      var gcMB:Int = Std.int(cpp.vm.Gc.memInfo(cpp.vm.Gc.MEM_INFO_USAGE) / (1024 * 1024));
-      #else
-      var gcMB:Int = 0;
-      #end
-      var bmpCount:Int = 0;
-      for (_ in @:privateAccess FlxG.bitmap._cache.keys()) bmpCount++;
-      trace('[CREDITS] row $i/${rows.length} atlas $atlasStat disk $diskStat gc=$gcMB bmp=$bmpCount');
-
-      var row:CreditsMenuRow = rows[i];
-      var isSelectable:Bool = row.selectable;
-
-      var optionText:Alphabet = new Alphabet(FlxG.width / 2, 300, row.label, !isSelectable);
-      optionText.isMenuItem = true;
-      optionText.targetY = i;
-      optionText.changeX = false;
-      optionText.snapToPosition();
-      grpOptions.add(optionText);
-
-      if (!isSelectable) optionText.alignment = CENTERED;
-
-      var iconPath:String = (row.icon != null && row.icon.length > 0) ? row.icon : 'missing_icon';
-      if (isSelectable || row.icon != null)
-      {
-        if (isSelectable && curSelected == -1) curSelected = i;
-
-        trace('[CREDITS] icon $iconPath row $i');
-        var icon:FlxSprite = new FlxSprite().loadGraphic(Paths.image('credits/$iconPath'));
-        icon.ID = i;
-        iconArray.push(icon);
-        add(icon);
-      }
-    }
-    trace('[CREDITS] rows done');
+    refreshWindow();
+    var builtCount:Int = 0;
+    for (opt in optionForRow) if (opt != null) builtCount++;
+    trace('[CREDITS] rows done: built $builtCount of ${rows.length}');
 
     trace('[CREDITS] building hud');
 
@@ -209,7 +176,7 @@ class CreditsState extends MusicBeatState
 
     for (icon in iconArray)
     {
-      var item:Alphabet = grpOptions.members[icon.ID];
+      var item:Alphabet = optionForRow[icon.ID];
       if (item == null) continue;
       if (item.text == null || item.text.length == 0)
       {
@@ -251,9 +218,11 @@ class CreditsState extends MusicBeatState
       FlxTween.color(bg, 1.0, bg.color, intendedColor);
     }
 
-    for (num in 0...grpOptions.members.length)
+    refreshWindow();
+
+    for (num in 0...rows.length)
     {
-      var item:Alphabet = grpOptions.members[num];
+      var item:Alphabet = optionForRow[num];
       if (item == null) continue;
       item.targetY = num - curSelected;
       if (rows[num].selectable)
@@ -278,6 +247,91 @@ class CreditsState extends MusicBeatState
     else
     {
       descText.visible = descBox.visible = false;
+    }
+  }
+
+  /**
+   * Rows kept built on each side of the selection.
+   * Eagerly building all 301 rows inside `create()` made the screen take minutes to open;
+   * only the neighborhood of the selection exists as sprites at any time.
+   */
+  static final WINDOW:Int = 12;
+
+  /**
+   * Build rows that entered the window and dispose rows that left it.
+   * Called from `changeSelection`; a no-op while the window is stable.
+   */
+  function refreshWindow():Void
+  {
+    var built:Int = 0;
+    var disposed:Int = 0;
+    for (i in 0...rows.length)
+    {
+      var near:Bool = Math.abs(i - curSelected) <= WINDOW;
+      if (near && optionForRow[i] == null)
+      {
+        buildRow(i);
+        built++;
+      }
+      else if (!near && optionForRow[i] != null)
+      {
+        disposeRow(i);
+        disposed++;
+      }
+    }
+    if (built > 0 || disposed > 0) trace('[CREDITS] window built $built disposed $disposed');
+  }
+
+  /**
+   * Instantiate the menu sprites for a single row.
+   */
+  function buildRow(i:Int):Void
+  {
+    var row:CreditsMenuRow = rows[i];
+    var isSelectable:Bool = row.selectable;
+
+    var optionText:Alphabet = new Alphabet(FlxG.width / 2, 300, row.label, !isSelectable);
+    optionText.isMenuItem = true;
+    optionText.targetY = i - curSelected;
+    optionText.changeX = false;
+    optionText.snapToPosition();
+    grpOptions.add(optionText);
+    optionForRow[i] = optionText;
+
+    if (!isSelectable) optionText.alignment = CENTERED;
+
+    if (isSelectable || row.icon != null)
+    {
+      var iconPath:String = (row.icon != null && row.icon.length > 0) ? row.icon : 'missing_icon';
+      var icon:FlxSprite = new FlxSprite().loadGraphic(Paths.image('credits/$iconPath'));
+      icon.ID = i;
+      iconArray.push(icon);
+      add(icon);
+    }
+  }
+
+  /**
+   * Destroy the sprites of a row that scrolled out of the window.
+   */
+  function disposeRow(i:Int):Void
+  {
+    var optionText:Null<Alphabet> = optionForRow[i];
+    if (optionText != null)
+    {
+      grpOptions.remove(optionText, true);
+      optionText.destroy();
+      optionForRow[i] = null;
+    }
+
+    for (icon in iconArray)
+    {
+      if (icon.ID == i)
+      {
+        iconArray.remove(icon);
+        remove(icon, true);
+        icon.destroy();
+        break;
+      }
     }
   }
 

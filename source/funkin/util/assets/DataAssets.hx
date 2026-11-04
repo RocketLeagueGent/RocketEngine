@@ -11,6 +11,7 @@ class DataAssets
   public static function listDataFilesInPath(path:String, suffix:String = '.json'):Array<String>
   {
     var textAssets = funkin.Assets.list(TEXT);
+    funkin.util.BootTimer.mark('[perf] Assets.list(TEXT) (${textAssets.length})');
 
     var queryPath = buildDataPath(path);
 

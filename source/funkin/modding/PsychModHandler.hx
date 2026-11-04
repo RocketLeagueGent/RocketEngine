@@ -211,6 +211,9 @@ class PsychModHandler
    */
   public static function scanMods():Void
   {
+    // Psych mod folders change loose/FS-visible assets — drop memoized lists.
+    funkin.Assets.invalidateListCache();
+
     loadedMods = [];
     chartDirs = [];
     audioDirs = [];

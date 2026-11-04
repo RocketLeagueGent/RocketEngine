@@ -77,6 +77,7 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
         log('Failed to create scripted entry (${entryCls})');
       }
     }
+    funkin.util.BootTimer.mark('[perf] songs: scripted (${scriptedEntryClassNames.length})');
 
     //
     // UNSCRIPTED ENTRIES
@@ -85,6 +86,7 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     {
       return songDataPath.split('/')[0];
     });
+    funkin.util.BootTimer.mark('[perf] songs: list metadata (${entryIdList.length})');
     var unscriptedEntryIds:Array<String> = entryIdList.filter(function(entryId:String):Bool
     {
       return !entries.exists(entryId);
@@ -109,6 +111,7 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
         continue;
       }
     }
+    funkin.util.BootTimer.mark('[perf] songs: parse unscripted');
 
     //
     // PSYCH ENGINE MOD ENTRIES
@@ -133,6 +136,7 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
         log('Registered Psych Engine song: ${psychSong.id}');
       }
     }
+    funkin.util.BootTimer.mark('[perf] songs: psych block (${psychSongIds.length})');
 
     #if cpp
     /**

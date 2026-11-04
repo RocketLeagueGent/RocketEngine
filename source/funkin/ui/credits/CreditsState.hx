@@ -56,6 +56,7 @@ class CreditsState extends MusicBeatState
     bg.antialiasing = true;
     bg.screenCenter();
     add(bg);
+    trace('[CREDITS] bg loaded');
 
     grpOptions = new FlxTypedGroup<Alphabet>();
     add(grpOptions);
@@ -200,6 +201,7 @@ class CreditsState extends MusicBeatState
 
   function changeSelection(change:Int = 0):Void
   {
+    var changeStamp:Float = haxe.Timer.stamp();
     FunkinSound.playOnce(Paths.sound('scrollMenu'));
 
     var attempts:Int = 0;
@@ -248,6 +250,9 @@ class CreditsState extends MusicBeatState
     {
       descText.visible = descBox.visible = false;
     }
+
+    var changeMs:Int = Std.int((haxe.Timer.stamp() - changeStamp) * 1000);
+    if (changeMs > 50) trace('[CREDITS] changeSelection took ${changeMs}ms');
   }
 
   /**
@@ -265,6 +270,7 @@ class CreditsState extends MusicBeatState
   {
     var built:Int = 0;
     var disposed:Int = 0;
+    var stamp:Float = haxe.Timer.stamp();
     for (i in 0...rows.length)
     {
       var near:Bool = Math.abs(i - curSelected) <= WINDOW;
@@ -279,7 +285,8 @@ class CreditsState extends MusicBeatState
         disposed++;
       }
     }
-    if (built > 0 || disposed > 0) trace('[CREDITS] window built $built disposed $disposed');
+    if (built > 0 || disposed > 0)
+      trace('[CREDITS] window built $built disposed $disposed in ${Std.int((haxe.Timer.stamp() - stamp) * 1000)}ms');
   }
 
   /**

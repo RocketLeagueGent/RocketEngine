@@ -33,7 +33,9 @@ class FunkinMemory
   public static inline function initialCache():Void
   {
     var allImages:Array<String> = Assets.list(AssetType.IMAGE);
+    funkin.util.BootTimer.mark('[perf] initialCache: list images (${allImages.length})');
 
+    var cachedImages:Int = 0;
     for (file in allImages)
     {
       var isMenuLayer:Bool = file.contains('ui/') || file.contains('storymenu/') || file.contains('menubackgrounds/');
@@ -52,7 +54,9 @@ class FunkinMemory
         file = 'shared:$file';
       }
       permanentCacheTexture(file);
+      cachedImages++;
     }
+    funkin.util.BootTimer.mark('[perf] initialCache: menu images ($cachedImages)');
 
     permanentCacheTexture(Paths.image('healthBar'));
     permanentCacheTexture(Paths.image('menuDesat'));
@@ -106,9 +110,12 @@ class FunkinMemory
     {
       permanentCacheTexture(Paths.image(freeplayAsset));
     }
+    funkin.util.BootTimer.mark('[perf] initialCache: explicit textures');
 
     var allSounds:Array<String> = Assets.list(AssetType.SOUND);
+    funkin.util.BootTimer.mark('[perf] initialCache: list sounds (${allSounds.length})');
 
+    var cachedSounds:Int = 0;
     for (file in allSounds)
     {
       if (!file.endsWith('.ogg') || !file.contains('countdown/')) continue;
@@ -121,6 +128,7 @@ class FunkinMemory
       }
 
       permanentCacheSound(file);
+      cachedSounds++;
     }
 
     permanentCacheSound(Paths.sound('cancelMenu'));
@@ -136,6 +144,7 @@ class FunkinMemory
     permanentCacheSound(Paths.sound('missnote1', 'shared'));
     permanentCacheSound(Paths.sound('missnote2', 'shared'));
     permanentCacheSound(Paths.sound('missnote3', 'shared'));
+    funkin.util.BootTimer.mark('[perf] initialCache: sounds ($cachedSounds + explicit)');
   }
 
   /**

@@ -103,10 +103,13 @@ abstract class BaseRegistry<T:(IRegistryEntry<J> & Constructible<EntryConstructo
       }
     }
 
+    funkin.util.BootTimer.mark('[perf] ${registryId}: scripted (${scriptedEntryClassNames.length})');
+
     //
     // UNSCRIPTED ENTRIES
     //
     var entryIdList:Array<String> = DataAssets.listDataFilesInPath('${dataFilePath}/');
+    funkin.util.BootTimer.mark('[perf] ${registryId}: list filter (${entryIdList.length})');
     var unscriptedEntryIds:Array<String> = entryIdList.filter(function(entryId:String):Bool
     {
       return !entries.exists(entryId);

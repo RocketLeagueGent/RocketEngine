@@ -40,6 +40,7 @@ class TitleState extends MusicBeatState
   override public function create():Void
   {
     super.create();
+    funkin.util.BootTimer.mark('[perf] TitleState.create (state switch)');
     swagShader = new ColorSwap();
 
     curWacky = FlxG.random.getObject(getIntroTextShit());
@@ -78,7 +79,9 @@ class TitleState extends MusicBeatState
 
   function startIntro():Void
   {
+    funkin.util.BootTimer.mark('[perf] TitleState.startIntro (incl. 1s intro delay)');
     if (!initialized || FlxG.sound.music == null) playMenuMusic();
+    funkin.util.BootTimer.mark('[perf] title: menu music');
 
     persistentUpdate = true;
 
@@ -135,6 +138,7 @@ class TitleState extends MusicBeatState
 
     add(logoBl);
     add(gfDance);
+    funkin.util.BootTimer.mark('[perf] title: bg+logo+gf atlases');
 
     var titleTextPath:String = 'title-screen-text' #if mobile + '-mobile' #end;
 
@@ -149,6 +153,7 @@ class TitleState extends MusicBeatState
     titleText.shader = swagShader.shader;
 
     add(titleText);
+    funkin.util.BootTimer.mark('[perf] title: titleText atlas');
 
     if (!initialized) // Fix an issue where returning to the credits would play a black screen.
     {

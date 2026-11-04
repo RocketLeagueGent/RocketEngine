@@ -251,12 +251,41 @@ class Assets implements ConsoleClass
   }
 
   /**
+   * Memoized results of {@link list}, keyed by asset type.
+   * The underlying set only changes when a library registers/unloads or mods
+   * reload — both funnel through {@link invalidateListCache}.
+   */
+  static var listCache:Map<String, Array<String>> = new Map();
+  static var listChangeHooked:Bool = false;
+
+  /**
+   * Drop every cached list (manifest-derived and loose disk scan).
+   * Called on mod reloads and on lime's Assets.onChange (runtime library registration).
+   */
+  public static function invalidateListCache():Void
+  {
+    listCache = new Map();
+    looseAssetListCache = new Map();
+  }
+
+  /**
    * Retrieve a list of all assets of the given type
    * @param type The asset type to check
    * @return A list of asset paths
    */
   public static function list(?type:openfl.utils.AssetType):Array<String>
   {
+    // First call: invalidate whenever lime registers/unloads a library at runtime.
+    if (!listChangeHooked)
+    {
+      listChangeHooked = true;
+      lime.utils.Assets.onChange.add(invalidateListCache);
+    }
+
+    var key = Std.string(type);
+    var cached = listCache.get(key);
+    if (cached != null) return cached.copy();
+
     var results = openfl.utils.Assets.list(type);
 
     #if sys
@@ -272,7 +301,8 @@ class Assets implements ConsoleClass
     }
     #end
 
-    return results;
+    listCache.set(key, results);
+    return results.copy();
   }
 
   /**

@@ -79,6 +79,10 @@ class InitState extends FlxState
     // Load controls from save data.
     PlayerSettings.init();
 
+    // The engine boots muted on every launch; unmute in-session with the
+    // volume keys (VolumePlugin) or the sound tray.
+    FlxG.sound.muted = true;
+
     #if (debug && sys)
     // Driver support: a `silent.flag` file next to the executable boots the game fully muted.
     if (sys.FileSystem.exists('silent.flag')) FlxG.sound.muted = true;

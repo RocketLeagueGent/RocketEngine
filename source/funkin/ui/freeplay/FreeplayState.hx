@@ -3083,8 +3083,7 @@ class FreeplayState extends MusicBeatSubState
         onLoad: function()
         {
           FlxG.sound.music.fadeIn(2, 0, previewVolume);
-          startPreviewVoices(songDifficulty, previewVolume, previewSong?.id ?? '', instSuffix, daSongCapsule?.freeplayData?.previewStartTime ?? 0,
-            daSongCapsule?.freeplayData?.previewEndTime ?? 1);
+          // V-Slice behavior: the freeplay preview is instrumental-only; vocals are never layered in.
 
           var fadeStart:Float = (FlxG.sound.music.length / Constants.MS_PER_SEC) - 2;
 

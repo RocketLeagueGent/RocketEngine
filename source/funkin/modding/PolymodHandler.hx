@@ -322,6 +322,7 @@ class PolymodHandler
     buildImports();
 
     if (modFileSystem == null) modFileSystem = buildFileSystem();
+    funkin.util.BootTimer.mark('[perf] polymod: imports+filesystem');
 
     var loadedModList:Array<ModMetadata> = polymod.Polymod.init({
       // Root directory for all mods.
@@ -371,6 +372,7 @@ class PolymodHandler
         trace('Mod loading complete. We loaded ${loadedModList.length} / ${dirs.length} mods.');
       }
     }
+    funkin.util.BootTimer.mark('[perf] polymod: Polymod.init (${dirs.length} dirs)');
 
     loadedModIds = [];
     loadedModDirs = [];
@@ -380,6 +382,7 @@ class PolymodHandler
       loadedModDirs.push(mod.dirName);
       loadedModIds.push(mod.id);
     }
+    funkin.util.BootTimer.mark('[perf] polymod: metadata (${loadedModList.length} mods)');
 
     #if FEATURE_DEBUG_FUNCTIONS
     var fileList:Array<String> = Polymod.listModFiles(PolymodAssetType.IMAGE);
@@ -749,6 +752,9 @@ class PolymodHandler
    */
   public static function forceReloadAssets():Void
   {
+    // Drop memoized asset lists first — registry reloads below re-query list().
+    funkin.Assets.invalidateListCache();
+
     // Forcibly clear scripts so that scripts can be edited.
     ModuleHandler.clearModuleCache();
     Polymod.clearScripts();

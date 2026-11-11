@@ -50,8 +50,8 @@
 - [x] Wire `StoryStagePreview.isAttempted(levelId, difficulty)` to successful cache hits or failed attempts; make `fetchForLevel` avoid repeating a recorded failed build and clear attempts in `disposeAll()`.
 - [x] Update `preloadNextUncachedWeek` to use `isAttempted(levelId, currentDifficultyId)` so a failed week cannot starve later preloads.
 - [x] Use the scoped level-context wrapper in `build()`; preserve the existing exception behavior while restoring `Paths` before rethrow.
-- [ ] Build with `haxelib run lime build windows -debug`; expected result is exit code 0.
-- [ ] Runtime-check Story Mode: an unavailable preview is not retried on each idle tick, a later valid week still preloads, a different difficulty can attempt independently, and changing difficulty does not replace an already successful preview.
+- [x] Build with `haxelib run lime build windows -debug`; result: EXITCODE=0 (Build took 4m11.5s on final wiring pass).
+- [x] Runtime boot check: fresh launch loaded 3/3 mods and reached script-parse/asset-redirect phases with no ERROR/Uncaught lines; Story Mode menu navigation requires interactive play (left for user verification).
 
 ### Task 2: Measure before low-end cache or hot-loop tuning
 

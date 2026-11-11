@@ -265,7 +265,9 @@ class Assets implements ConsoleClass
   public static function invalidateListCache():Void
   {
     listCache = new Map();
+    #if sys
     looseAssetListCache = new Map();
+    #end
   }
 
   /**

@@ -13,6 +13,7 @@ import funkin.Paths;
 import funkin.util.Constants;
 import flixel.math.FlxPoint;
 import flixel.math.FlxRect;
+import storypreview.StoryPreviewBuildState;
 
 /**
  * A lightweight stage-plus-characters instance rendered behind the Story Mode week menu.
@@ -30,6 +31,7 @@ class StoryStagePreview
 
   static var cache:Map<String, StoryStagePreview> = [];
   static var cacheOrder:Array<String> = [];
+  static var buildState:StoryPreviewBuildState = new StoryPreviewBuildState();
 
   public var levelId(default, null):String;
   public var stage(default, null):Null<Stage>;
@@ -53,6 +55,15 @@ class StoryStagePreview
   }
 
   /**
+   * Whether the preview was successfully built or already failed for this
+   * level/difficulty pair during the current Story Mode session.
+   */
+  public static function isAttempted(levelId:String, difficulty:String):Bool
+  {
+    return buildState.isAttempted(levelId, difficulty, cache.exists(levelId));
+  }
+
+  /**
    * Get (or build) the live stage preview for a week.
    * Returns null when the week has no resolvable stage data; the caller should
    * keep its static background in that case.
@@ -67,8 +78,14 @@ class StoryStagePreview
       return existing;
     }
 
+    if (buildState.hasFailed(levelId, difficulty)) return null;
+
     var built = build(levelId, difficulty);
-    if (built == null) return null;
+    if (built == null)
+    {
+      buildState.markFailed(levelId, difficulty);
+      return null;
+    }
 
     cache.set(levelId, built);
     cacheOrder.push(levelId);
@@ -90,13 +107,8 @@ class StoryStagePreview
     // the current level's asset redirect. PlayState gets this from selectLevel() before
     // gameplay; the menu browses weeks without selecting them, so set it just for the
     // build window and restore afterwards so later lookups are unaffected.
-    var previousLevel:Null<String> = Paths.getCurrentLevel();
-    Paths.setCurrentLevel(levelId);
-
-    var built = buildForLevel(levelId, difficulty);
-
-    Paths.setCurrentLevel(previousLevel);
-    return built;
+    return StoryPreviewBuildState.withLevelContext(levelId, function() return Paths.getCurrentLevel(), function(name) Paths.setCurrentLevel(name),
+      function() return buildForLevel(levelId, difficulty));
   }
 
   static function buildForLevel(levelId:String, difficulty:String):Null<StoryStagePreview>
@@ -315,5 +327,6 @@ class StoryStagePreview
     for (preview in cache) preview?.dispose();
     cache = [];
     cacheOrder = [];
+    buildState.clearFailures();
   }
 }

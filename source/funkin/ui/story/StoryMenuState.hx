@@ -827,7 +827,7 @@ class StoryMenuState extends MusicBeatState
   {
     for (levelId in levelList)
     {
-      if (StoryStagePreview.isCached(levelId)) continue;
+      if (StoryStagePreview.isAttempted(levelId, currentDifficultyId)) continue;
 
       final level:Null<Level> = LevelRegistry.instance.fetchEntry(levelId);
       if (level == null || !level.isVisible()) continue;

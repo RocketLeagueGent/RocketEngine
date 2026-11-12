@@ -66,6 +66,9 @@ class Main extends Sprite
 
     funkin.util.BootTimer.begin();
 
+    // Boot the engine silently: InitState sets FlxG.sound.muted = true once
+    // FlxGame exists — touching FlxG.sound here (before FlxGame) crashes.
+
     // Get OpenFL to stop complaining so much.
     // You can remove this line if you want to read debug messages.
     openfl.utils._internal.Log.level = openfl.utils._internal.Log.LogLevel.INFO;

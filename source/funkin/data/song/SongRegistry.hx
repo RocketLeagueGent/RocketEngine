@@ -116,6 +116,24 @@ class SongRegistry extends BaseRegistry<Song, SongMetadata, SongEntryParams> imp
     //
     // PSYCH ENGINE MOD ENTRIES
     //
+    // Deferred: registering Psych mod songs parses each mod's smallest chart
+    // (~2.3s for 8 songs in debug). This is not needed until Freeplay/Story
+    // opens, so loadPsychSongEntries() runs from the title screen's idle time
+    // instead of blocking boot. Freeplay/Story guard with psychSongsLoaded.
+    funkin.util.BootTimer.mark('[perf] songs: psych block (deferred)');
+  }
+
+  public var psychSongsLoaded:Bool = false;
+
+  /**
+   * Register Psych Engine mod song entries. Idempotent; safe to call from the
+   * deferred title-screen timer or synchronously from menus that need songs now.
+   */
+  public function loadPsychSongEntries():Void
+  {
+    if (psychSongsLoaded) return;
+    psychSongsLoaded = true;
+
     funkin.modding.PsychModHandler.resetSongLoadState();
     var psychSongIds:Array<String> = funkin.modding.PsychModHandler.allSongIds;
     if (psychSongIds.length > 0)

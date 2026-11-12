@@ -37,3 +37,6 @@
 ## Log
 
 - 2026-11-12: baseline captured; manifest-only onChange fix implemented in Assets.hx (interim builds running). Psych block confirmed already-lazy (buildSongEntries → metadata only).
+- 2026-11-12: BOOT 33.9s -> 16.6s debug (commit 59fb390d7). Release baseline build queued.
+- 2026-11-12: psych block deferred (SongRegistry.loadPsychSongEntries, idempotent; title-screen 2.5s timer; Freeplay/Story sync guards) — pending build+measure.
+- 2026-11-12 (user request): week menu (story) optimization queued — StoryStagePreview is already the big lever there; profile StoryMenuState create/prewarm next, feed into the [STORY-PREVIEW] measurement.

@@ -117,6 +117,11 @@ class StoryMenuState extends MusicBeatState
   static var rememberedLevelId:Null<String> = null;
   static var rememberedDifficulty:Null<String> = Constants.DEFAULT_DIFFICULTY;
 
+  // [STORY-PREVIEW] diagnostic: once per second while the menu is open, report
+  // process memory and the preview cache count so idle-prewarm memory growth
+  // can be measured from the log without a debugger.
+  static var diagTimer:Float = 0;
+
   public function new(?stickers:StickerSubState = null)
   {
     super();
@@ -130,6 +135,10 @@ class StoryMenuState extends MusicBeatState
   override function create():Void
   {
     super.create();
+
+    // Guard: if the deferred psych-song registration hasn't run yet (fast
+    // navigation), load synchronously so story levels referencing mod songs work.
+    SongRegistry.instance.loadPsychSongEntries();
 
     levelList = LevelRegistry.instance.listSortedLevelIds();
     levelList = levelList.filter(function(id)
@@ -366,11 +375,13 @@ class StoryMenuState extends MusicBeatState
     else if (subState == null)
     {
       // While the menu sits still, keep building one uncached week per idle
-      // tick so scrolling is instant everywhere without a multi-second hitch
+      // interval so scrolling is instant everywhere without a multi-second hitch
       // on entry. Gated on subState so sticker transitions and the modifiers
-      // menu never hitch.
+      // menu never hitch. Interval is wide (2.5s) because each build is a full
+      // synchronous stage+characters load that can stall for seconds on mod
+      // stages — back-to-back builds at 0.8s made the menu feel like it froze.
       stagePreviewIdleTime += elapsed;
-      if (stagePreviewIdleTime >= 0.8)
+      if (stagePreviewIdleTime >= 2.5)
       {
         stagePreviewIdleTime = 0;
         preloadNextUncachedWeek();
@@ -378,6 +389,16 @@ class StoryMenuState extends MusicBeatState
     }
 
     handleKeyPresses();
+
+    diagTimer += elapsed;
+    if (diagTimer >= 1.0)
+    {
+      diagTimer = 0;
+      final gcMem:Float = funkin.util.MemoryUtil.supportsGCMem() ? funkin.util.MemoryUtil.getGCMemory() : 0;
+      final taskMem:Float = funkin.util.MemoryUtil.supportsTaskMem() ? funkin.util.MemoryUtil.getTaskMemory() : 0;
+      trace('[STORY-PREVIEW] level=$currentLevelId diff=$currentDifficultyId cached=${StoryStagePreview.cachedCount()}'
+        + ' gcMem=${Math.round(gcMem / 1048576)}MB taskMem=${Math.round(taskMem / 1048576)}MB');
+    }
 
     if ((FlxG.sound.music?.volume ?? 1.0) < 0.8)
     {
@@ -832,7 +853,9 @@ class StoryMenuState extends MusicBeatState
       final level:Null<Level> = LevelRegistry.instance.fetchEntry(levelId);
       if (level == null || !level.isVisible()) continue;
 
+      final t0 = haxe.Timer.stamp();
       StoryStagePreview.fetchForLevel(levelId, currentDifficultyId);
+      trace('[STORY-PREVIEW-BUILD] prewarm level=$levelId took=${Math.round((haxe.Timer.stamp() - t0) * 1000)}ms');
       return; // One build per idle tick so the menu never stalls for long.
     }
   }
@@ -844,7 +867,9 @@ class StoryMenuState extends MusicBeatState
    */
   function refreshStagePreview():Void
   {
+    final t0 = haxe.Timer.stamp();
     final preview:Null<StoryStagePreview> = StoryStagePreview.fetchForLevel(currentLevelId, currentDifficultyId);
+    trace('[STORY-PREVIEW-BUILD] select level=$currentLevelId took=${Math.round((haxe.Timer.stamp() - t0) * 1000)}ms');
 
     if (stagePreview != preview)
     {

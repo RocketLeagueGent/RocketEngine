@@ -54,6 +54,12 @@ class StoryStagePreview
     return cache.exists(levelId);
   }
 
+  /** Number of previews currently alive in the LRU cache. */
+  public static function cachedCount():Int
+  {
+    return cacheOrder.length;
+  }
+
   /**
    * Whether the preview was successfully built or already failed for this
    * level/difficulty pair during the current Story Mode session.

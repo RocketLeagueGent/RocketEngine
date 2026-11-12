@@ -348,6 +348,10 @@ class FreeplayState extends MusicBeatSubState
   {
     super.create();
 
+    // Guard: if the deferred psych-song registration hasn't run yet (fast
+    // navigation), load synchronously so the song list is complete.
+    SongRegistry.instance.loadPsychSongEntries();
+
     FlxG.state.persistentUpdate = false;
     FlxTransitionableState.skipNextTransIn = true;
 

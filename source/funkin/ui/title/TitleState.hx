@@ -17,6 +17,7 @@ import funkin.ui.AtlasText;
 import funkin.save.Save;
 import openfl.Assets;
 import funkin.ui.mainmenu.MainMenuState;
+import funkin.data.song.SongRegistry;
 #if mobile
 import funkin.util.TouchUtil;
 import funkin.util.SwipeUtil;
@@ -192,6 +193,10 @@ class TitleState extends MusicBeatState
     #end
 
     funkin.util.BootTimer.finish();
+
+    // Deferred psych-mod song registration: run during title-screen idle time
+    // (after the boot measurement) so Freeplay/Story never wait for it at boot.
+    new FlxTimer().start(2.5, (_:FlxTimer) -> SongRegistry.instance.loadPsychSongEntries());
   }
 
   /**

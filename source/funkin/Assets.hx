@@ -260,7 +260,8 @@ class Assets implements ConsoleClass
 
   /**
    * Drop every cached list (manifest-derived and loose disk scan).
-   * Called on mod reloads and on lime's Assets.onChange (runtime library registration).
+   * Called on mod reloads — disk contents may have changed, so the loose
+   * walk must be redone too.
    */
   public static function invalidateListCache():Void
   {
@@ -268,6 +269,18 @@ class Assets implements ConsoleClass
     #if sys
     looseAssetListCache = new Map();
     #end
+  }
+
+  /**
+   * Drop only the manifest-derived list cache, keeping the loose disk scan.
+   * Bound to lime Assets.onChange (per-library register/unregister): loading
+   * any asset can register a library, and re-walking the disk for every such
+   * event cost ~2s per Assets.list during boot (boot_times: 'list sounds').
+   * Loose disk contents cannot change from a library registration.
+   */
+  public static function invalidateManifestListCache():Void
+  {
+    listCache = new Map();
   }
 
   /**
@@ -281,7 +294,7 @@ class Assets implements ConsoleClass
     if (!listChangeHooked)
     {
       listChangeHooked = true;
-      lime.utils.Assets.onChange.add(invalidateListCache);
+      lime.utils.Assets.onChange.add(invalidateManifestListCache);
     }
 
     var key = Std.string(type);

@@ -115,21 +115,9 @@ class FunkinMemory
     var allSounds:Array<String> = Assets.list(AssetType.SOUND);
     funkin.util.BootTimer.mark('[perf] initialCache: list sounds (${allSounds.length})');
 
-    var cachedSounds:Int = 0;
-    for (file in allSounds)
-    {
-      if (!file.endsWith('.ogg') || !file.contains('countdown/')) continue;
-
-      file = file.replace(' ', '');
-
-      if (file.contains('shared') || Assets.exists('shared:$file', AssetType.SOUND))
-      {
-        file = 'shared:$file';
-      }
-
-      permanentCacheSound(file);
-      cachedSounds++;
-    }
+    // Countdown, miss-note and offsets-loop sounds are NOT pre-cached: booting
+    // decodes them at ~2s total while the title screen never plays them.
+    // FunkinSound falls back to a disk load on first use; the files are tiny.
 
     permanentCacheSound(Paths.sound('cancelMenu'));
     permanentCacheSound(Paths.sound('confirmMenu'));
@@ -139,12 +127,7 @@ class FunkinMemory
     permanentCacheSound(Paths.sound('soundtray/VolMAX'));
     permanentCacheSound(Paths.sound('soundtray/Volup'));
     permanentCacheSound(Paths.music('freakyMenu/freakyMenu'));
-    permanentCacheSound(Paths.music('offsetsLoop/offsetsLoop'));
-    permanentCacheSound(Paths.music('offsetsLoop/drumsLoop'));
-    permanentCacheSound(Paths.sound('missnote1', 'shared'));
-    permanentCacheSound(Paths.sound('missnote2', 'shared'));
-    permanentCacheSound(Paths.sound('missnote3', 'shared'));
-    funkin.util.BootTimer.mark('[perf] initialCache: sounds ($cachedSounds + explicit)');
+    funkin.util.BootTimer.mark('[perf] initialCache: sounds (explicit only)');
   }
 
   /**

@@ -264,6 +264,14 @@ class Project extends HXProject
   //
 
   /**
+   * `-DFEATURE_3D`
+   * Enables the Foxlite 3D renderer (foxlite haxelib) and 3D content:
+   * the 3D spike state and the 3D-stage integration layer.
+   * Foxlite is early-stage; ships disabled by default.
+   */
+  static final FEATURE_3D:FeatureFlag = "FEATURE_3D";
+
+  /**
    * `-DFEATURE_COMPRESSED_TEXTURES`
    * If this flag is enabled, ASTC compressed textures will be used over uncompressed PNGs.
    * Compressed ASTC textures provide lower memory usage but at the cost of a slightly higher files size & more GPU usage.
@@ -844,6 +852,8 @@ class Project extends HXProject
     // Should be true except on web and mobile builds.
     // Debug editors aren't built to work on web or mobile right now.
     FEATURE_DEBUG_MENU.apply(this, !(isWeb() || isMobile()));
+    // 3D spike: desktop debug only while Foxlite integration is early-stage.
+    FEATURE_3D.apply(this, isDebug() && isDesktop());
     FEATURE_ANIMATION_EDITOR.apply(this, !(isWeb() || isMobile()));
     FEATURE_CHART_EDITOR.apply(this, !(isWeb() || isMobile()));
     FEATURE_STAGE_EDITOR.apply(this, !(isWeb() || isMobile()));
@@ -1245,6 +1255,7 @@ class Project extends HXProject
     {
       case Platform.WINDOWS | Platform.MAC | Platform.LINUX | Platform.ANDROID | Platform.IOS:
         addHaxelib('linc_luajit'); // Lua runtime for Psych Engine Lua mods
+addHaxelib('foxlite'); // 3D renderer (FEATURE_3D); early-stage, ships behind flag
       default:
       // Web or unsupported target: no Lua support.
     }

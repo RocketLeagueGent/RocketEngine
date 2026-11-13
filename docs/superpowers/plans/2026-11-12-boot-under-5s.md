@@ -5,6 +5,16 @@
 
 **3D/Foxlite status (2026-11-13):** Foxlite REMOVED from the engine per user decision. Root cause: native ACCESS VIOLATION (0xC0000005) one frame after the first clean 3D draw (AMD Radeon 610M, OpenGL 4.6); three fix rounds (openfl TextureBase.dispose removal, FBO direct-bind, drawBuffers guard) did not change the signature. 3D goal (spike + bopeebo freecam) is PARKED until a renderer that survives our Lime/hxcpp stack. Dev-clone retained at `C:\Users\KRITIKOSAngelos\Downloads\foxlite-dev` (1.2 MB) with `[foxlite-patch]` comments and diag breadcrumbs for future reference.
 
+## Next polymod batch (local haxelib edits — apply AFTER release build finishes, single rebuild round)
+
+Root causes found in `.haxelib\polymod\git\polymod\backends\LimeBackend.hx` for the residual `TEXT list=2036ms` inside Polymod.init:
+
+1. **O(n²) dedup** — `LimeModLibrary.list()` (~line 1293): `addItem` uses `items.indexOf(path) == -1` → quadratic over thousands of entries. Fix: Map-based `seen` set.
+2. **Per-item `existsPoly()` probe** — aggregate `LimeBackend.list()` (~line 313): calls `modLibrary.existsPoly(item, type)` for EVERY item; `existsPoly` → `existsDefault` → `fallback.exists(id, type)` = a lime Assets probe per item, repeated across all 3 mod libraries for the same core ids. Fix: memoize `existsDefault` results in a `Map<String,Bool>` keyed `id+"\x00"+type` inside LimeBackend; clear it in `clearCache()` and when modLibraries is set/nulled (same lifecycle as `__listCache`).
+3. Optional: skip the aggregate filter entirely for cached fallback results — the memoization makes it cheap; no behavior change.
+
+Batch any further polymod tweaks into the same round (obj wiped → every rebuild is full ~16-20 min).
+
 ## Measured budget (baseline, biggest first)
 
 | Phase | ms | Attack |

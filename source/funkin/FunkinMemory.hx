@@ -7,6 +7,8 @@ import openfl.utils.AssetType;
 import openfl.Assets;
 import openfl.system.System;
 import openfl.media.Sound;
+import lime.graphics.Image;
+import haxe.io.Bytes;
 import lime.app.Future;
 import lime.app.Promise;
 import funkin.audio.AudioCache;
@@ -35,7 +37,7 @@ class FunkinMemory
     var allImages:Array<String> = Assets.list(AssetType.IMAGE);
     funkin.util.BootTimer.mark('[perf] initialCache: list images (${allImages.length})');
 
-    var cachedImages:Int = 0;
+    var menuKeys:Array<String> = [];
     for (file in allImages)
     {
       var isMenuLayer:Bool = file.contains('ui/') || file.contains('storymenu/') || file.contains('menubackgrounds/');
@@ -47,32 +49,35 @@ class FunkinMemory
         continue;
       }
 
-      file = file.replace(' ', ''); // Handle stray spaces.
-
-      if (file.contains('shared') || Assets.exists('shared:$file', AssetType.IMAGE))
-      {
-        file = 'shared:$file';
-      }
-      permanentCacheTexture(file);
-      cachedImages++;
+      menuKeys.push(file.replace(' ', '')); // Handle stray spaces.
     }
-    funkin.util.BootTimer.mark('[perf] initialCache: menu images ($cachedImages)');
 
-    permanentCacheTexture(Paths.image('healthBar'));
-    permanentCacheTexture(Paths.image('menuDesat'));
-    permanentCacheTexture(Paths.image('notes', 'shared'));
-    permanentCacheTexture(Paths.image('noteSplashes', 'shared'));
-    permanentCacheTexture(Paths.image('noteStrumline', 'shared'));
-    permanentCacheTexture(Paths.image('NOTE_hold_assets'));
+    // Menu-layer files resolve their 'shared:' prefix exactly as the install
+    // loop always has, so the prewarm sees the same keys as the install loop.
+    var menuResolved:Array<String> = [];
+    for (file in menuKeys)
+    {
+      menuResolved.push((file.contains('shared') || Assets.exists('shared:$file', AssetType.IMAGE)) ? 'shared:$file' : file);
+    }
+
+    // Explicit warmup keys (see below), collected before the parallel decode.
+    var explicitKeys:Array<String> = [];
+
+    explicitKeys.push(Paths.image('healthBar'));
+    explicitKeys.push(Paths.image('menuDesat'));
+    explicitKeys.push(Paths.image('notes', 'shared'));
+    explicitKeys.push(Paths.image('noteSplashes', 'shared'));
+    explicitKeys.push(Paths.image('noteStrumline', 'shared'));
+    explicitKeys.push(Paths.image('NOTE_hold_assets'));
     // dude
-    permanentCacheTexture(Paths.image('fonts/bold', null));
-    permanentCacheTexture(Paths.image('fonts/default', null));
-    permanentCacheTexture(Paths.image('fonts/freeplay-clear', null));
+    explicitKeys.push(Paths.image('fonts/bold', null));
+    explicitKeys.push(Paths.image('fonts/default', null));
+    explicitKeys.push(Paths.image('fonts/freeplay-clear', null));
 
     // Menu warmup: flixel destroys non-persistent graphics on every state switch
     // (main menu <-> options, story mode purge), which forced a full disk reload
     // and made menu transitions take seconds. Keep the menu layer resident.
-    permanentCacheTexture(Paths.image('menuBG'));
+    explicitKeys.push(Paths.image('menuBG'));
 
     // Main menu item atlases as MainMenuState resolves them
     // (story_mode -> storymode, achievements -> awards, options -> menu_options).
@@ -83,7 +88,7 @@ class FunkinMemory
     #end
     for (menuItem in menuItemAtlases)
     {
-      permanentCacheTexture(Paths.image('mainmenu/$menuItem'));
+      explicitKeys.push(Paths.image('mainmenu/$menuItem'));
     }
 
     // Freeplay static layer: selector, capsule kit, score/clear UI, transitions,
@@ -108,7 +113,19 @@ class FunkinMemory
       'freeplay/freeplayBGweek1-bf'
     ])
     {
-      permanentCacheTexture(Paths.image(freeplayAsset));
+      explicitKeys.push(Paths.image(freeplayAsset));
+    }
+
+    // Decode the whole batch in parallel on background threads, then install
+    // sequentially (each install now hits the warm bitmap cache). Sequential
+    // PNG decode of this set cost ~2.4s on the boot path.
+    var resolvedKeys:Array<String> = menuResolved.concat(explicitKeys);
+    prewarmTexturesThreaded(resolvedKeys);
+    funkin.util.BootTimer.mark('[perf] initialCache: menu images (${menuKeys.length})');
+
+    for (key in resolvedKeys)
+    {
+      permanentCacheTexture(key);
     }
     funkin.util.BootTimer.mark('[perf] initialCache: explicit textures');
 
@@ -128,6 +145,101 @@ class FunkinMemory
     permanentCacheSound(Paths.sound('soundtray/Volup'));
     permanentCacheSound(Paths.music('freakyMenu/freakyMenu'));
     funkin.util.BootTimer.mark('[perf] initialCache: sounds (explicit only)');
+  }
+
+  /**
+   * Decodes a batch of textures in parallel using lime's background-thread
+   * image decoder (`Image.loadFromBytes` runs its decode off-thread on native
+   * targets), then installs the resulting graphics under their asset keys so
+   * later `FlxGraphic.fromAssetKey` calls hit the bitmap cache instead of
+   * decoding again. Reads bytes on the main thread only (mod redirect state is
+   * not thread-safe); decodes and GL uploads stay off/ on the main thread
+   * respectively. No-op on non-cpp targets (sequential path handles it).
+   * @param keys Asset keys to prewarm, in priority order.
+   */
+  public static function prewarmTexturesThreaded(keys:Array<String>):Void
+  {
+    #if (lime_threads && !html5)
+    final pending:Array<Future<Image>> = [];
+    final pendingLocalKeys:Array<String> = [];
+
+    for (key in keys)
+    {
+      if (permanentCachedTextures.exists(key) || currentCachedTextures.exists(key)) continue;
+      if (!Assets.exists(key, AssetType.IMAGE)) continue;
+      // getBytes throws Invalid Cast for assets registered as embedded classes
+      // (lime fallback library casts a class instance to Bytes); those keys fall
+      // through to the sequential permanentCacheTexture path instead.
+      final bytes:Null<Bytes> = try Assets.getBytes(key) catch (e:Dynamic) null;
+      if (bytes == null) continue;
+      pending.push(cast lime.graphics.Image.loadFromBytes(bytes));
+      pendingLocalKeys.push(key);
+    }
+
+    funkin.util.BootTimer.mark('[perf] prewarm: dispatched ${pending.length} thread decodes');
+
+    // Spin-wait on the main thread while workers decode in parallel.
+    // A future that ERRORED never sets isComplete, so count settled futures
+    // (complete or error) and bail with a timeout — failed keys fall through
+    // to the sequential permanentCacheTexture path below.
+    var settled:Int = 0;
+    var waitedMs:Int = 0;
+    while (settled < pending.length && waitedMs < 15000)
+    {
+      settled = 0;
+      for (f in pending)
+      {
+        if (f.isComplete || f.isError) settled++;
+      }
+      if (settled < pending.length)
+      {
+        Sys.sleep(0.002);
+        waitedMs += 2;
+      }
+    }
+    funkin.util.BootTimer.mark('[perf] prewarm: parallel decode complete (${settled}/${pending.length} settled, ${waitedMs}ms)');
+
+    for (i in 0...pending.length)
+    {
+      final img = pending[i].result();
+      final key = pendingLocalKeys[i];
+      if (img == null)
+      {
+        FlxG.log.warn('Threaded prewarm: failed to decode $key');
+        continue;
+      }
+      installDecodedGraphic(key, img);
+    }
+    #else
+    // lime_threads is not enabled in this build: lime's Future decodes
+    // SYNCHRONOUSLY in the constructor, so this path adds nothing while the
+    // boot hang of 2026-11-12 21:42 proved it fragile. The sequential
+    // permanentCacheTexture loop in initialCache() handles every key.
+    // Revisit by defining -D lime_threads in project.hxp and re-measuring.
+    #end
+  }
+
+  /**
+   * Registers an already-decoded image as a persistent FlxGraphic under the
+   * given asset key — mirrors what FlxGraphic.fromAssetKey does after its
+   * (expensive, synchronous) decode step.
+   */
+  static function installDecodedGraphic(key:String, img:lime.graphics.Image):Void
+  {
+    final bitmap:openfl.display.BitmapData = openfl.display.BitmapData.fromImage(img);
+    if (bitmap == null)
+    {
+      FlxG.log.warn('Threaded prewarm: null BitmapData for $key');
+      return;
+    }
+    final graphic:Null<FlxGraphic> = FlxGraphic.fromBitmapData(bitmap, false, key);
+    if (graphic == null) return;
+    // fromBitmapData's key arg already sets assetsKey (public var is default-null).
+    graphic.persist = true;
+    GPUBitmap.toGPU(graphic); // Stage3D: drop the system-RAM copy once uploaded (no-op on html5).
+    permanentCachedTextures.set(key, graphic);
+    currentCachedTextures.set(key, graphic);
+    forceRender(graphic);
   }
 
   /**

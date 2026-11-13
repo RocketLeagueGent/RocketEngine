@@ -116,11 +116,13 @@ class FunkinMemory
       explicitKeys.push(Paths.image(freeplayAsset));
     }
 
-    // Decode the whole batch in parallel on background threads, then install
-    // sequentially (each install now hits the warm bitmap cache). Sequential
-    // PNG decode of this set cost ~2.4s on the boot path.
+    // [ruled-out] Parallel decode via lime Image.loadFromBytes futures: futures
+    // NEVER settle in this environment (measured 0/116 settled in 15s —
+    // lime's job pool doesn't run them), so the spin-wait burned its timeout
+    // and boot regressed 13.3s -> 35.9s. Sequential decode of this set costs
+    // ~2.4s. prewarmTexturesThreaded() is kept for a future hxcpp-thread
+    // implementation, but is NOT called.
     var resolvedKeys:Array<String> = menuResolved.concat(explicitKeys);
-    prewarmTexturesThreaded(resolvedKeys);
     funkin.util.BootTimer.mark('[perf] initialCache: menu images (${menuKeys.length})');
 
     for (key in resolvedKeys)

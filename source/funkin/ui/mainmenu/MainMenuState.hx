@@ -566,10 +566,6 @@ class MainMenuState extends MusicBeatState
   {
     super.update(elapsed);
 
-    #if FEATURE_3D
-    if (FlxG.keys.justPressed.THREE) FlxG.switchState(() -> new funkin.ui.debug.ThreeDSpikeState());
-    #end
-
     Conductor.instance.update();
 
     #if mobile

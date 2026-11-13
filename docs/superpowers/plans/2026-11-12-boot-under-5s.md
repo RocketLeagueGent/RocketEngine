@@ -3,11 +3,13 @@
 **Started:** 2026-11-12
 **Baseline (boot_times.log, 2026-11-12):** TOTAL 33.9s Main-constructor → title-ready.
 
+**3D/Foxlite status (2026-11-13):** Foxlite REMOVED from the engine per user decision. Root cause: native ACCESS VIOLATION (0xC0000005) one frame after the first clean 3D draw (AMD Radeon 610M, OpenGL 4.6); three fix rounds (openfl TextureBase.dispose removal, FBO direct-bind, drawBuffers guard) did not change the signature. 3D goal (spike + bopeebo freecam) is PARKED until a renderer that survives our Lime/hxcpp stack. Dev-clone retained at `C:\Users\KRITIKOSAngelos\Downloads\foxlite-dev` (1.2 MB) with `[foxlite-patch]` comments and diag breadcrumbs for future reference.
+
 ## Measured budget (baseline, biggest first)
 
 | Phase | ms | Attack |
 |---|---|---|
-| polymod: Polymod.init (3 dirs) | 9333 | profile internals; lazy redirect/index build |
+| polymod: Polymod.init (3 dirs) | 9333 → 5443 after script fixes; split measured: assets.init=791ms, **scripts=4652ms** | script parse dominates → async script load or parse caching (loadScriptsAsync / hscript cache) |
 | initialCache: sounds + list sounds | 4278 | defer non-title sounds (countdown/missnote/offsetsLoop); music decode stays (title needs freakyMenu) |
 | songs: psych block (8) | 3613 | already metadata-only+smallest-chart; later: defer to freeplay open |
 | initialCache: menu images (84) | 2117 | background-thread PNG decode (hxcpp ThreadPool) |
@@ -39,4 +41,9 @@
 - 2026-11-12: baseline captured; manifest-only onChange fix implemented in Assets.hx (interim builds running). Psych block confirmed already-lazy (buildSongEntries → metadata only).
 - 2026-11-12: BOOT 33.9s -> 16.6s debug (commit 59fb390d7). Release baseline build queued.
 - 2026-11-12: psych block deferred (SongRegistry.loadPsychSongEntries, idempotent; title-screen 2.5s timer; Freeplay/Story sync guards) — pending build+measure.
-- 2026-11-12 (user request): week menu (story) optimization queued — StoryStagePreview is already the big lever there; profile StoryMenuState create/prewarm next, feed into the [STORY-PREVIEW] measurement.
+- 2026-11-12 (user request): week menu (story) optimization queued - StoryStagePreview is already the big lever there; profile StoryMenuState create/prewarm next, feed into the [STORY-PREVIEW] measurement.
+- 2026-11-12: polymod instrumentation (local haxelib edit): `assets.init=791ms scripts=4652ms total=5443ms` — script parse is the dominant Polymod cost, NOT the asset redirect scan. Psych deferral committed (844898303): psych block now fires 2.5s after title instead of on boot path.
+- 2026-11-12: story-freeze root cause — StoryStagePreview.buildForLevel is a single-frame synchronous build (new Stage + CREATE event + 3x CharacterDataParser.fetchCharacter); Vs Nonsense mod stages are multi-second. Mitigation committed: prewarm interval 0.8s → 2.5s + [STORY-PREVIEW-BUILD] prewarm/select timing traces. Async/incremental builder deferred until timings measured.
+
+## Future targets (user requests, not actionable now)
+- Vulkan renderer: user asked for Vulkan over OpenGL. NOT feasible on Lime/OpenFL (no Vulkan backend; flixel+foxlite both GL-bound). Deferred to the long-term targets bucket with PS4/PS5/mobile.

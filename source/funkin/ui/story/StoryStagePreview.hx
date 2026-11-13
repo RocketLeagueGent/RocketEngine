@@ -27,7 +27,7 @@ import storypreview.StoryPreviewBuildState;
  */
 class StoryStagePreview
 {
-  static final MAX_CACHED:Int = 4;
+  static final MAX_CACHED:Int = 12;
 
   static var cache:Map<String, StoryStagePreview> = [];
   static var cacheOrder:Array<String> = [];
@@ -134,6 +134,7 @@ class StoryStagePreview
 
     var stageId = (diff.stage != null && diff.stage != '') ? diff.stage : Constants.DEFAULT_STAGE;
 
+    var tStage:Float = haxe.Timer.stamp();
     var stage:Null<Stage> = null;
     try
     {
@@ -147,21 +148,49 @@ class StoryStagePreview
     if (stage == null) return null;
 
     ScriptEventDispatcher.callEvent(stage, new ScriptEvent(CREATE, false));
+    final stageMs:Int = Math.round((haxe.Timer.stamp() - tStage) * 1000);
 
     var result = new StoryStagePreview(levelId, stage);
 
     var charIds = diff.characters;
+
+    var tGf:Float = haxe.Timer.stamp();
     if (charIds?.girlfriend != null && charIds.girlfriend != '') result.girlfriend = CharacterDataParser.fetchCharacter(charIds.girlfriend, false, stage);
+    final gfMs:Int = Math.round((haxe.Timer.stamp() - tGf) * 1000);
+
+    var tBf:Float = haxe.Timer.stamp();
     if (charIds?.player != null && charIds.player != '') result.boyfriend = CharacterDataParser.fetchCharacter(charIds.player, false, stage);
+    final bfMs:Int = Math.round((haxe.Timer.stamp() - tBf) * 1000);
+
+    var tOpp:Float = haxe.Timer.stamp();
     if (charIds?.opponent != null && charIds.opponent != '') result.opponent = CharacterDataParser.fetchCharacter(charIds.opponent, false, stage);
+    final oppMs:Int = Math.round((haxe.Timer.stamp() - tOpp) * 1000);
 
     if (result.girlfriend != null) stage.addCharacter(result.girlfriend, GF);
     if (result.boyfriend != null) stage.addCharacter(result.boyfriend, BF);
     if (result.opponent != null) stage.addCharacter(result.opponent, DAD);
+
+    var tRefresh:Float = haxe.Timer.stamp();
     stage.refresh();
+    final refreshMs:Int = Math.round((haxe.Timer.stamp() - tRefresh) * 1000);
+
+    final totalMs:Int = stageMs + gfMs + bfMs + oppMs + refreshMs;
+    lastBuildMs.set(levelId, totalMs);
+    trace('[STORY-PREVIEW-BUILD] build level=$levelId stage="$stageId": stage=${stageMs}ms gf=${gfMs}ms bf=${bfMs}ms opp=${oppMs}ms refresh=${refreshMs}ms total=${totalMs}ms');
 
     return result;
   }
+
+  /**
+   * Wall time of the most recent successful build per level, ms.
+   * Used to gate idle prewarm to levels that build cheaply.
+   */
+  public static function getLastBuildMs(levelId:String):Null<Int>
+  {
+    return lastBuildMs.get(levelId);
+  }
+
+  static final lastBuildMs:Map<String, Int> = new Map();
 
   /**
    * The world-space point a gameplay camera would focus on for this stage:

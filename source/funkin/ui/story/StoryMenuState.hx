@@ -849,8 +849,11 @@ class StoryMenuState extends MusicBeatState
     final len:Int = levelList.length;
     if (len == 0) return;
 
-    // [STORY-PREVIEW-BUILD] Circular scan starting at the selected week so the
-    // week the player is LOOKING at builds first, then outward.
+    // [STORY-PREVIEW-BUILD] Idle prewarm is gated to levels KNOWN to build
+    // cheaply (< 1500ms on their last build). Cold or heavy weeks are NOT
+    // built here — a build runs inside the menu's update loop and would freeze
+    // browsing for its full wall time (measured up to 57s for week7). Heavy
+    // weeks build synchronously on deliberate selection instead.
     var startIdx:Int = levelList.indexOf(currentLevelId);
     if (startIdx < 0) startIdx = 0;
 
@@ -858,6 +861,10 @@ class StoryMenuState extends MusicBeatState
     {
       final levelId:String = levelList[(startIdx + i) % len];
       if (StoryStagePreview.isAttempted(levelId, currentDifficultyId)) continue;
+      // Only prewarm levels proven fast; unknown-cost levels wait for the
+      // player to actually select them.
+      final lastMs:Null<Int> = StoryStagePreview.getLastBuildMs(levelId);
+      if (lastMs == null || lastMs > 1500) continue;
 
       final level:Null<Level> = LevelRegistry.instance.fetchEntry(levelId);
       if (level == null || !level.isVisible()) continue;
@@ -881,13 +888,12 @@ class StoryMenuState extends MusicBeatState
   function refreshStagePreview():Void
   {
     final t0 = haxe.Timer.stamp();
-    // [STORY-PREVIEW-BUILD] Only pull an ALREADY-BUILT preview. Never build
-    // synchronously here: a cold week7 build took 57s and froze the menu.
-    // The idle prewarm (preloadNextUncachedWeek) builds it in the background
-    // and re-triggers this via scheduleStagePreviewRefresh().
-    final preview:Null<StoryStagePreview> = StoryStagePreview.isAttempted(currentLevelId, currentDifficultyId)
-      ? StoryStagePreview.fetchForLevel(currentLevelId, currentDifficultyId)
-      : null;
+    // Build (or fetch) the live preview for the selected week. The build is
+    // synchronous and can take seconds on cold heavy weeks — but it only runs
+    // when the user deliberately lands on a week, and never during idle
+    // browsing: preloadNextUncachedWeek() only prewarms levels that are known
+    // to build cheaply (< 1500ms, see StoryStagePreview.lastBuildMs).
+    final preview:Null<StoryStagePreview> = StoryStagePreview.fetchForLevel(currentLevelId, currentDifficultyId);
     trace('[STORY-PREVIEW-BUILD] select level=$currentLevelId took=${Math.round((haxe.Timer.stamp() - t0) * 1000)}ms');
 
     if (stagePreview != preview)

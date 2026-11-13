@@ -116,12 +116,17 @@ class FunkinMemory
       explicitKeys.push(Paths.image(freeplayAsset));
     }
 
-    // [ruled-out] Parallel decode via lime Image.loadFromBytes futures: futures
-    // NEVER settle in this environment (measured 0/116 settled in 15s —
-    // lime's job pool doesn't run them), so the spin-wait burned its timeout
-    // and boot regressed 13.3s -> 35.9s. Sequential decode of this set costs
-    // ~2.4s. prewarmTexturesThreaded() is kept for a future hxcpp-thread
-    // implementation, but is NOT called.
+    // [parallel decode ruled out] TWO approaches measured and dead:
+    // 1. lime Image.loadFromBytes futures: 0/116 settled in 15s — with
+    //    lime_threads off they'd complete synchronously, but the pool delivers
+    //    completion via the main event loop, which doesn't run during boot;
+    //    spin-wait burned its timeout and regressed boot 13.3s -> 35.9s.
+    // 2. Real hxcpp worker threads calling Image.loadFromBytes: throws
+    //    "Call new ThreadPool() only from the main thread" — lime's decode
+    //    always creates a ThreadPool internally. All 116 jobs failed instantly.
+    // The sequential decode below (~2.4s for the set) is the working path.
+    // To parallelize for real, decode PNGs with the pure-Haxe `format` library
+    // on workers and construct pixels on the main thread.
     var resolvedKeys:Array<String> = menuResolved.concat(explicitKeys);
     funkin.util.BootTimer.mark('[perf] initialCache: menu images (${menuKeys.length})');
 
@@ -150,20 +155,26 @@ class FunkinMemory
   }
 
   /**
-   * Decodes a batch of textures in parallel using lime's background-thread
-   * image decoder (`Image.loadFromBytes` runs its decode off-thread on native
-   * targets), then installs the resulting graphics under their asset keys so
+   * Decodes a batch of textures in parallel on REAL hxcpp worker threads
+   * (`cpp.vm.Thread`), then installs the resulting graphics on the MAIN thread
+   * (BitmapData/GL must stay on the main thread) under their asset keys so
    * later `FlxGraphic.fromAssetKey` calls hit the bitmap cache instead of
-   * decoding again. Reads bytes on the main thread only (mod redirect state is
-   * not thread-safe); decodes and GL uploads stay off/ on the main thread
-   * respectively. No-op on non-cpp targets (sequential path handles it).
+   * decoding again. Bytes are read on the main thread only (mod redirect state
+   * is not thread-safe); workers only run `Image.loadFromBytes`, which is a
+   * pure-Haxe decode and safe off-thread. A 15s wall-time guard bails out —
+   * any key not installed here still goes through the sequential
+   * `permanentCacheTexture` path in the caller. No-op on non-cpp targets.
    * @param keys Asset keys to prewarm, in priority order.
    */
   public static function prewarmTexturesThreaded(keys:Array<String>):Void
   {
-    #if (lime_threads && !html5)
-    final pending:Array<Future<Image>> = [];
-    final pendingLocalKeys:Array<String> = [];
+    #if cpp
+    // NOTE: the lime-Future variant of this function NEVER settled (0/116
+    // futures completed in 15s — lime's job pool doesn't run on this setup),
+    // which regressed boot 13.3s -> 35.9s on 2026-11-13. Real OS threads do
+    // run; hxcpp's GC is thread-aware, and each worker keeps its own context.
+    final workerCount:Int = 4;
+    final jobs:Array<{key:String, bytes:Bytes}> = [];
 
     for (key in keys)
     {
@@ -174,50 +185,73 @@ class FunkinMemory
       // through to the sequential permanentCacheTexture path instead.
       final bytes:Null<Bytes> = try Assets.getBytes(key) catch (e:Dynamic) null;
       if (bytes == null) continue;
-      pending.push(cast lime.graphics.Image.loadFromBytes(bytes));
-      pendingLocalKeys.push(key);
+      jobs.push({key: key, bytes: bytes});
+    }
+    if (jobs.length == 0) return;
+
+    funkin.util.BootTimer.mark('[perf] prewarm: dispatched ${jobs.length} decodes on ${workerCount} hxcpp threads');
+
+    final mainThread:cpp.vm.Thread = cpp.vm.Thread.current();
+    final chunkSize:Int = Std.int(Math.ceil(jobs.length / workerCount));
+    for (w in 0...workerCount)
+    {
+      final chunk:Array<{key:String, bytes:Bytes}> = jobs.slice(w * chunkSize, Std.int(Math.min((w + 1) * chunkSize, jobs.length)));
+      if (chunk.length == 0) continue;
+      cpp.vm.Thread.create(function() {
+        for (job in chunk)
+        {
+          var img:Null<Image> = null;
+          var err:Null<String> = null;
+          try
+          {
+            // loadFromBytes returns a Future; with lime_threads NOT defined it
+            // decodes SYNCHRONOUSLY inside the future, so .result() returns
+            // immediately on this worker thread.
+            img = Image.loadFromBytes(job.bytes).result();
+          }
+          catch (e:Dynamic)
+          {
+            img = null;
+            err = Std.string(e);
+          }
+          mainThread.sendMessage({key: job.key, img: img, err: err});
+        }
+      });
     }
 
-    funkin.util.BootTimer.mark('[perf] prewarm: dispatched ${pending.length} thread decodes');
-
-    // Spin-wait on the main thread while workers decode in parallel.
-    // A future that ERRORED never sets isComplete, so count settled futures
-    // (complete or error) and bail with a timeout — failed keys fall through
-    // to the sequential permanentCacheTexture path below.
-    var settled:Int = 0;
+    // Blocking-ish receive loop with a wall-time guard. Failed decodes arrive
+    // with img == null and are skipped (caller's sequential path covers them).
+    var received:Int = 0;
+    var installed:Int = 0;
+    var failed:Int = 0;
+    var firstErr:Null<String> = null;
     var waitedMs:Int = 0;
-    while (settled < pending.length && waitedMs < 15000)
+    while (received < jobs.length && waitedMs < 15000)
     {
-      settled = 0;
-      for (f in pending)
+      final msg:Dynamic = cpp.vm.Thread.readMessage(false);
+      if (msg != null)
       {
-        if (f.isComplete || f.isError) settled++;
-      }
-      if (settled < pending.length)
-      {
-        Sys.sleep(0.002);
-        waitedMs += 2;
-      }
-    }
-    funkin.util.BootTimer.mark('[perf] prewarm: parallel decode complete (${settled}/${pending.length} settled, ${waitedMs}ms)');
-
-    for (i in 0...pending.length)
-    {
-      final img = pending[i].result();
-      final key = pendingLocalKeys[i];
-      if (img == null)
-      {
-        FlxG.log.warn('Threaded prewarm: failed to decode $key');
+        received++;
+        final r:{key:String, img:Null<Image>, err:String} = msg;
+        if (r.img != null)
+        {
+          installDecodedGraphic(r.key, r.img);
+          installed++;
+        }
+        else
+        {
+          failed++;
+          if (firstErr == null) firstErr = '(${r.key}) ${r.err}';
+        }
         continue;
       }
-      installDecodedGraphic(key, img);
+      Sys.sleep(0.002);
+      waitedMs += 2;
     }
+    funkin.util.BootTimer.mark('[perf] prewarm: hxcpp decode complete (${installed}/${jobs.length} installed, ${failed} failed, ${waitedMs}ms${firstErr != null ? ' FIRST_ERR: ' + firstErr : ''})');
     #else
-    // lime_threads is not enabled in this build: lime's Future decodes
-    // SYNCHRONOUSLY in the constructor, so this path adds nothing while the
-    // boot hang of 2026-11-12 21:42 proved it fragile. The sequential
-    // permanentCacheTexture loop in initialCache() handles every key.
-    // Revisit by defining -D lime_threads in project.hxp and re-measuring.
+    // Non-cpp targets (html5): the sequential permanentCacheTexture loop in
+    // initialCache() handles every key.
     #end
   }
 

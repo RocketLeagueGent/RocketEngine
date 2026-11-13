@@ -93,6 +93,10 @@ class FunkinMemory
 
     // Freeplay static layer: selector, capsule kit, score/clear UI, transitions,
     // and the default character background. Per-song album art stays lazy.
+    // These are NEVER shown at boot (title screen), so they are NOT decoded in
+    // initialCache — they go on a deferred queue drained during menu idle time
+    // (tickDeferredTexturePrewarm), which moves ~2.2s of decode out of boot.
+    final freeplayKeys:Array<String> = [];
     for (freeplayAsset in [
       'freeplay/rankVignette',
       'freeplay/clearBox',
@@ -113,7 +117,7 @@ class FunkinMemory
       'freeplay/freeplayBGweek1-bf'
     ])
     {
-      explicitKeys.push(Paths.image(freeplayAsset));
+      freeplayKeys.push(Paths.image(freeplayAsset));
     }
 
     // [parallel decode ruled out] TWO approaches measured and dead:
@@ -134,7 +138,11 @@ class FunkinMemory
     {
       permanentCacheTexture(key);
     }
-    funkin.util.BootTimer.mark('[perf] initialCache: explicit textures');
+    funkin.util.BootTimer.mark('[perf] initialCache: menu+mainmenu textures');
+
+    // Freeplay art is deferred, not boot-cached.
+    deferredTextureKeys = freeplayKeys.filter(function(key) return !permanentCachedTextures.exists(key) && !currentCachedTextures.exists(key));
+    funkin.util.BootTimer.mark('[perf] initialCache: deferred freeplay art (${deferredTextureKeys.length} keys)');
 
     var allSounds:Array<String> = Assets.list(AssetType.SOUND);
     funkin.util.BootTimer.mark('[perf] initialCache: list sounds (${allSounds.length})');
@@ -276,6 +284,63 @@ class FunkinMemory
     permanentCachedTextures.set(key, graphic);
     currentCachedTextures.set(key, graphic);
     forceRender(graphic);
+  }
+
+  /**
+   * Deferred freeplay-art queue: keys NOT decoded at boot, drained one decode
+   * per idle window by tickDeferredTexturePrewarm() so entering menus later
+   * hits the warm cache instead of decoding on sprite creation.
+   */
+  static var deferredTextureKeys:Array<String> = [];
+  static var deferredIdleTime:Float = 0;
+  static var deferredFlushTimer:Float = 0;
+  static var deferredFlushedCount:Int = 0;
+  static var deferredFlushMsTotal:Float = 0;
+
+  /**
+   * Call from a state's update() loop (MainMenuState, FreeplayState). Drains
+   * the deferred texture queue during idle time: one decode per 0.3s after
+   * 0.5s of no input, so navigation never hitches and each decode is an
+   * isolated ~30-80ms blip instead of one multi-second freeze.
+   * @param elapsed Frame delta, seconds.
+   */
+  public static function tickDeferredTexturePrewarm(elapsed:Float):Void
+  {
+    if (deferredTextureKeys.length == 0) return;
+
+    if (FlxG.keys.justPressed.ANY || FlxG.mouse.justPressed || FlxG.mouse.wheel != 0)
+    {
+      deferredIdleTime = 0;
+      deferredFlushTimer = 0;
+      return;
+    }
+    deferredIdleTime += elapsed;
+    if (deferredIdleTime < 0.5) return;
+
+    deferredFlushTimer += elapsed;
+    if (deferredFlushTimer < 0.3) return;
+    deferredFlushTimer = 0;
+
+    // Pop until we find a key that is not already cached.
+    var key:Null<String> = null;
+    while (deferredTextureKeys.length > 0)
+    {
+      key = deferredTextureKeys.shift();
+      if (key != null && (permanentCachedTextures.exists(key) || currentCachedTextures.exists(key))) key = null else break;
+    }
+    if (key == null)
+    {
+      if (deferredTextureKeys.length == 0)
+      {
+        funkin.util.BootTimer.mark('[perf] deferred prewarm: queue drained (${deferredFlushedCount} flushed, ${Math.round(deferredFlushMsTotal)}ms total decode)');
+      }
+      return;
+    }
+
+    final t0:Float = haxe.Timer.stamp();
+    permanentCacheTexture(key);
+    deferredFlushMsTotal += (haxe.Timer.stamp() - t0) * 1000;
+    deferredFlushedCount++;
   }
 
   /**

@@ -2,8 +2,14 @@
 
 **Started:** 2026-11-12
 **Baseline (boot_times.log, 2026-11-12):** TOTAL 33.9s Main-constructor → title-ready.
+**Current (2026-11-13, commit f07d723fb):** TOTAL 12.7s.
 
 **3D/Foxlite status (2026-11-13):** Foxlite REMOVED from the engine per user decision. Root cause: native ACCESS VIOLATION (0xC0000005) one frame after the first clean 3D draw (AMD Radeon 610M, OpenGL 4.6); three fix rounds (openfl TextureBase.dispose removal, FBO direct-bind, drawBuffers guard) did not change the signature. 3D goal (spike + bopeebo freecam) is PARKED until a renderer that survives our Lime/hxcpp stack. Dev-clone retained at `C:\Users\KRITIKOSAngelos\Downloads\foxlite-dev` (1.2 MB) with `[foxlite-patch]` comments and diag breadcrumbs for future reference.
+
+**Parallel texture decode: RULED OUT for good (2026-11-13).** Two measured attempts:
+1. lime `Image.loadFromBytes` futures: 0/116 settled in 15s. With `lime_threads` off the decode runs synchronously inside the future, but completion is delivered via the main event loop, which does not run during boot → spin-wait burned its timeout, boot regressed 13.3s → 35.9s.
+2. Real hxcpp worker threads (`cpp.vm.Thread`) calling `Image.loadFromBytes`: throws **"Call new ThreadPool() only from the main thread"** — lime's decode always creates a ThreadPool internally. All 116 jobs failed in 2ms.
+Sequential decode (~2.4s for the initialCache set) is the working path. `prewarmTexturesThreaded()` kept in FunkinMemory.hx as documentation, NOT called. To parallelize for real: decode PNGs with the pure-Haxe `format` lib on workers, construct pixels on the main thread.
 
 ## Next polymod batch (local haxelib edits — apply AFTER release build finishes, single rebuild round)
 

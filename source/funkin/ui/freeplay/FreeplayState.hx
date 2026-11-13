@@ -1658,6 +1658,9 @@ class FreeplayState extends MusicBeatSubState
 
     Conductor.instance.update(FlxG.sound?.music?.time ?? 0.0);
 
+    // Keep draining the deferred freeplay-art queue while the user idles here.
+    funkin.FunkinMemory.tickDeferredTexturePrewarm(elapsed);
+
     #if FEATURE_TOUCH_CONTROLS
     if (backButton != null && !backTransitioning)
     {

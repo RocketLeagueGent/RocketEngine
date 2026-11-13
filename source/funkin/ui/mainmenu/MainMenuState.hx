@@ -568,6 +568,10 @@ class MainMenuState extends MusicBeatState
 
     Conductor.instance.update();
 
+    // Drain the deferred freeplay-art queue during idle time (no input) so
+    // entering freeplay later hits the warm cache. See FunkinMemory.
+    funkin.FunkinMemory.tickDeferredTexturePrewarm(elapsed);
+
     #if mobile
     if (gyroPan != null && bg != null && !ControlsHandler.usingExternalInputDevice)
     {

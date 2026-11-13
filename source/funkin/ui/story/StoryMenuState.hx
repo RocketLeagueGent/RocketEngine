@@ -846,8 +846,17 @@ class StoryMenuState extends MusicBeatState
 
   function preloadNextUncachedWeek():Void
   {
-    for (levelId in levelList)
+    final len:Int = levelList.length;
+    if (len == 0) return;
+
+    // [STORY-PREVIEW-BUILD] Circular scan starting at the selected week so the
+    // week the player is LOOKING at builds first, then outward.
+    var startIdx:Int = levelList.indexOf(currentLevelId);
+    if (startIdx < 0) startIdx = 0;
+
+    for (i in 0...len)
     {
+      final levelId:String = levelList[(startIdx + i) % len];
       if (StoryStagePreview.isAttempted(levelId, currentDifficultyId)) continue;
 
       final level:Null<Level> = LevelRegistry.instance.fetchEntry(levelId);
@@ -856,6 +865,10 @@ class StoryMenuState extends MusicBeatState
       final t0 = haxe.Timer.stamp();
       StoryStagePreview.fetchForLevel(levelId, currentDifficultyId);
       trace('[STORY-PREVIEW-BUILD] prewarm level=$levelId took=${Math.round((haxe.Timer.stamp() - t0) * 1000)}ms');
+
+      // The selected week just finished building: swap the static background
+      // for the live preview on the next idle tick.
+      if (levelId == currentLevelId) scheduleStagePreviewRefresh();
       return; // One build per idle tick so the menu never stalls for long.
     }
   }
@@ -868,7 +881,13 @@ class StoryMenuState extends MusicBeatState
   function refreshStagePreview():Void
   {
     final t0 = haxe.Timer.stamp();
-    final preview:Null<StoryStagePreview> = StoryStagePreview.fetchForLevel(currentLevelId, currentDifficultyId);
+    // [STORY-PREVIEW-BUILD] Only pull an ALREADY-BUILT preview. Never build
+    // synchronously here: a cold week7 build took 57s and froze the menu.
+    // The idle prewarm (preloadNextUncachedWeek) builds it in the background
+    // and re-triggers this via scheduleStagePreviewRefresh().
+    final preview:Null<StoryStagePreview> = StoryStagePreview.isAttempted(currentLevelId, currentDifficultyId)
+      ? StoryStagePreview.fetchForLevel(currentLevelId, currentDifficultyId)
+      : null;
     trace('[STORY-PREVIEW-BUILD] select level=$currentLevelId took=${Math.round((haxe.Timer.stamp() - t0) * 1000)}ms');
 
     if (stagePreview != preview)

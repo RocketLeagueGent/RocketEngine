@@ -27,7 +27,7 @@ import storypreview.StoryPreviewBuildState;
  */
 class StoryStagePreview
 {
-  static final MAX_CACHED:Int = 12;
+  static final MAX_CACHED:Int = 4;
 
   static var cache:Map<String, StoryStagePreview> = [];
   static var cacheOrder:Array<String> = [];

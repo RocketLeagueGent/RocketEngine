@@ -52,8 +52,6 @@ class FunkinMemory
       menuKeys.push(file.replace(' ', '')); // Handle stray spaces.
     }
 
-    // Menu-layer files resolve their 'shared:' prefix exactly as the install
-    // loop always has, so the prewarm sees the same keys as the install loop.
     var menuResolved:Array<String> = [];
     for (file in menuKeys)
     {
@@ -131,18 +129,23 @@ class FunkinMemory
     // The sequential decode below (~2.4s for the set) is the working path.
     // To parallelize for real, decode PNGs with the pure-Haxe `format` library
     // on workers and construct pixels on the main thread.
-    var resolvedKeys:Array<String> = menuResolved.concat(explicitKeys);
+    // [defer] The heavy menu-LAYER art (ui/, storymenu/, menubackgrounds/ —
+    // full-screen story BGs are the bulk of the 2.15s) is DEFERRED to the idle
+    // drain (tickDeferredTexturePrewarm), ahead of the freeplay art. Only the
+    // boot-critical pieces stay synchronous: menuBG (title backdrop),
+    // mainmenu item atlases, fonts, and gameplay-critical note/bar pieces.
     funkin.util.BootTimer.mark('[perf] initialCache: menu images (${menuKeys.length})');
-
-    for (key in resolvedKeys)
+    for (key in explicitKeys)
     {
       permanentCacheTexture(key);
     }
-    funkin.util.BootTimer.mark('[perf] initialCache: menu+mainmenu textures');
+    funkin.util.BootTimer.mark('[perf] initialCache: menu+mainmenu boot-critical textures');
 
-    // Freeplay art is deferred, not boot-cached.
-    deferredTextureKeys = freeplayKeys.filter(function(key) return !permanentCachedTextures.exists(key) && !currentCachedTextures.exists(key));
-    funkin.util.BootTimer.mark('[perf] initialCache: deferred freeplay art (${deferredTextureKeys.length} keys)');
+    // Menu-layer art is deferred, not boot-cached; freeplay art follows it
+    // in the same drain queue.
+    deferredTextureKeys = menuResolved.filter(function(key) return !permanentCachedTextures.exists(key) && !currentCachedTextures.exists(key));
+    deferredTextureKeys = deferredTextureKeys.concat(freeplayKeys.filter(function(key) return !permanentCachedTextures.exists(key) && !currentCachedTextures.exists(key)));
+    funkin.util.BootTimer.mark('[perf] initialCache: deferred menu+freeplay art (${deferredTextureKeys.length} keys)');
 
     var allSounds:Array<String> = Assets.list(AssetType.SOUND);
     funkin.util.BootTimer.mark('[perf] initialCache: list sounds (${allSounds.length})');

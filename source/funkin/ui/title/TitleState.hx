@@ -260,6 +260,10 @@ class TitleState extends MusicBeatState
 
     Conductor.instance.update();
 
+    // Drain the deferred menu/freeplay art during title idle — the title
+    // screen sits still, making it the cheapest place to decode the queue.
+    funkin.FunkinMemory.tickDeferredTexturePrewarm(elapsed);
+
     // Keep the cursor visible; clicking anywhere acts like pressing Enter.
     funkin.input.Cursor.show();
 

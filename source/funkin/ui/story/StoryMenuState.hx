@@ -353,6 +353,10 @@ class StoryMenuState extends MusicBeatState
   {
     Conductor.instance.update();
 
+    // Keep draining the deferred menu art while the story menu sits idle so
+    // the menubackgrounds/storymenu layers land before gameplay entry.
+    funkin.FunkinMemory.tickDeferredTexturePrewarm(elapsed);
+
     highScoreLerp = Std.int(MathUtil.snap(MathUtil.smoothLerpPrecision(highScoreLerp, highScore, elapsed, 0.307), highScore, 1));
     final scoreTextValue:String = 'LEVEL SCORE: ${FlxStringUtil.formatMoney(highScoreLerp, false, true)}';
     if (scoreText.text != scoreTextValue) scoreText.text = scoreTextValue;

@@ -171,6 +171,24 @@ class PolymodHandler
       Save.instance.flush();
       trace('Seeded enabledModDirs with ${configured.length} mod(s).');
     }
+    else
+    {
+      // Drop mods that are no longer installed so startup doesn't spam missing-mod errors.
+      var installed:Array<String> = getAllModDirs();
+      var filtered:Array<String> = configured.filter(function(dir:String):Bool {
+        return installed.contains(dir);
+      });
+      if (filtered.length != configured.length)
+      {
+        var missing:Array<String> = configured.filter(function(dir:String):Bool {
+          return !installed.contains(dir);
+        });
+        trace('[PolymodHandler] Skipping missing enabled mod(s): ${missing.join(", ")}');
+        configured = filtered;
+        Save.instance.enabledModDirs.value = configured;
+        Save.instance.flush();
+      }
+    }
     loadModsByDir(configured);
   }
 

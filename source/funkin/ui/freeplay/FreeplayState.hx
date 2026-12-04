@@ -909,22 +909,43 @@ class FreeplayState extends MusicBeatSubState
     switch (renderType)
     {
       case 'animateatlas':
-        dj = (scriptClass != '') ? (ScriptedAnimateAtlasFreeplayDJ.scriptInit(scriptClass, x, y,
-          characterId)) : (new AnimateAtlasFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? buildScriptedDJ(() -> cast ScriptedAnimateAtlasFreeplayDJ.scriptInit(scriptClass, x, y, characterId),
+          () -> new AnimateAtlasFreeplayDJ(x, y, characterId), scriptClass) : new AnimateAtlasFreeplayDJ(x, y, characterId);
       case 'sparrow':
-        dj = (scriptClass != '') ? (ScriptedSparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new SparrowFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? buildScriptedDJ(() -> cast ScriptedSparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId),
+          () -> new SparrowFreeplayDJ(x, y, characterId), scriptClass) : new SparrowFreeplayDJ(x, y, characterId);
       case 'multisparrow':
-        dj = (scriptClass != '') ? (ScriptedMultiSparrowFreeplayDJ.scriptInit(scriptClass, x, y,
-          characterId)) : (new MultiSparrowFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? buildScriptedDJ(() -> cast ScriptedMultiSparrowFreeplayDJ.scriptInit(scriptClass, x, y, characterId),
+          () -> new MultiSparrowFreeplayDJ(x, y, characterId), scriptClass) : new MultiSparrowFreeplayDJ(x, y, characterId);
       case 'packer':
-        dj = (scriptClass != '') ? (ScriptedPackerFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : (new PackerFreeplayDJ(x, y, characterId));
+        dj = (scriptClass != '') ? buildScriptedDJ(() -> cast ScriptedPackerFreeplayDJ.scriptInit(scriptClass, x, y, characterId),
+          () -> new PackerFreeplayDJ(x, y, characterId), scriptClass) : new PackerFreeplayDJ(x, y, characterId);
       case 'custom':
-        dj = (scriptClass != '') ? (ScriptedBaseFreeplayDJ.scriptInit(scriptClass, x, y, characterId)) : {
+        dj = (scriptClass != '') ? buildScriptedDJ(() -> cast ScriptedBaseFreeplayDJ.scriptInit(scriptClass, x, y, characterId), () -> {
+          // force-skip intro only in fallback, since you can specify onIntroDone.dispatch in ScriptedBaseFreeplayDJ, and this is goddamn fallback
+          forceSkipIntro = true;
+          return (new BaseFreeplayDJ(x, y, characterId) : BaseFreeplayDJ);
+        }, scriptClass) : {
           // force-skip intro only in fallback, since you can specify onIntroDone.dispatch in ScriptedBaseFreeplayDJ, and this is goddamn fallback
           forceSkipIntro = true;
           new BaseFreeplayDJ(x, y, characterId);
         }; // We can't fallback on any other types, since the assets may be unspecified
     }
+  }
+
+  function buildScriptedDJ(build:() -> Null<BaseFreeplayDJ>, fallback:() -> BaseFreeplayDJ, scriptClass:String):BaseFreeplayDJ
+  {
+    try
+    {
+      var result:Null<BaseFreeplayDJ> = build();
+      if (result != null) return result;
+      trace('[FreeplayDJ] Scripted DJ "$scriptClass" returned null; falling back to base DJ.');
+    }
+    catch (e:Dynamic)
+    {
+      trace('[FreeplayDJ] Failed to build scripted DJ "$scriptClass": ' + Std.string(e) + '. Falling back to base DJ.');
+    }
+    return fallback();
   }
 
   var currentFilter:Null<SongFilter> = null;

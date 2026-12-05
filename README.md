@@ -39,7 +39,7 @@ Feel free to start learning to mod the game by reading our [documentation](https
 Full credits can be found in-game, or in the `credits.json` file which is located [here](https://github.com/FunkinCrew/funkin.assets/blob/main/exclude/data/credits.json).
 
 ## Programming
--[RocketLeagueGent](https://youtube.com/@RocketLeagueGent) Vibecoding (yeah, I know I vibecode)
+- [RocketLeagueGent](https://youtube.com/@RocketLeagueGent) Vibecoding (yeah, I know I vibecode)
 - [ninjamuffin99](https://twitter.com/ninja_muffin99) - Lead Programmer
 - [EliteMasterEric](https://twitter.com/EliteMasterEric) - Programmer
 - [MtH](https://twitter.com/emmnyaa) - Charting and Additional Programming

@@ -39,7 +39,6 @@ Feel free to start learning to mod the game by reading our [documentation](https
 Full credits can be found in-game, or in the `credits.json` file which is located [here](https://github.com/FunkinCrew/funkin.assets/blob/main/exclude/data/credits.json).
 
 ## Programming
-- [RocketLeagueGent](https://youtube.com/@RocketLeagueGent) Vibecoding (yeah, I know I vibecode)
 - [ninjamuffin99](https://twitter.com/ninja_muffin99) - Lead Programmer
 - [EliteMasterEric](https://twitter.com/EliteMasterEric) - Programmer
 - [MtH](https://twitter.com/emmnyaa) - Charting and Additional Programming
@@ -49,6 +48,8 @@ Full credits can be found in-game, or in the `credits.json` file which is locate
 - [Karim-Akra](https://x.com/KarimAkra_0) - Mobile Programmer
 - [Sector_5](https://github.com/sector-a) - Mobile Programmer
 - [Luckydog7](https://github.com/luckydog7) - Mobile Programmer
+- [RocketLeagueGent](https://youtube.com/@RocketLeagueGent) Vibecoding (yeah, I know I vibecode)
+- [Pana](sarris.dev) Vibecoding
 - Our contributors on GitHub
 
 ## Art / Animation / UI
@@ -56,6 +57,7 @@ Full credits can be found in-game, or in the `credits.json` file which is locate
 - [Evilsk8r](https://twitter.com/evilsk8r) - Art
 - [Moawling](https://twitter.com/moawko) - Week 6 Pixel Art
 - [IvanAlmighty](https://twitter.com/IvanA1mighty) - Misc UI Design
+- [RocketLeagueGent](https://youtube.com/@RocketLeagueGent) Made the sick,good,bad and s### popups (not the pixel ones yet)
 
 ## Music
 - [Kawaisprite](https://twitter.com/kawaisprite) - Musician

@@ -58,6 +58,7 @@ Full credits can be found in-game, or in the `credits.json` file which is locate
 - [Moawling](https://twitter.com/moawko) - Week 6 Pixel Art
 - [IvanAlmighty](https://twitter.com/IvanA1mighty) - Misc UI Design
 - [RocketLeagueGent](https://youtube.com/@RocketLeagueGent) Made the sick,good,bad and s### popups (not the pixel ones yet)
+- [Pana](sarris.dev) Made the Icon of the engine
 
 ## Music
 - [Kawaisprite](https://twitter.com/kawaisprite) - Musician
